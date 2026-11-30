@@ -1,0 +1,40 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Browser test output
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+test-results/
+blob-report/
+
+# Local settings and credentials
+.env*
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+
+# Local customer imports and exports
+local-data/
+imports/
+exports/
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.db
+*.sqlite
+*.sqlite3
+
+# Editors and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
