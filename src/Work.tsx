@@ -1,9 +1,9 @@
+import { useViewState } from './viewHistory'
 import type { ReactNode } from 'react'
 import { buildForecast } from './forecast'
 import { strategyLabels } from './feedback'
 import { matchesPortfolio, portfolioLabels, type PortfolioFilter } from './portfolio'
 import { CalendarDays, ClipboardList, Invoice as InvoiceIcon, Filter as FilterIcon, Plus, Search } from './SignalIcon'
-import { useState } from 'react'
 import type { Filter } from './Dashboard'
 import { CaseTable, casesOf, DocButton } from './Collection'
 import { caseLabels } from './automationTypes'
@@ -33,10 +33,10 @@ export function InvoiceTable({ rows, analysis, open }: { rows: Analysis['invoice
 export function Work({ state, analysis, filter, setFilter, onCustomer, onCase, onInvoice }: { state: State; analysis: Analysis; filter: Filter;
   setFilter: (filter: Filter) => void; onCustomer: (id: string) => void; onCase: (id: string) => void;
   onInvoice: (invoice: Invoice, customerId: string) => void }) {
-  const [query, setQuery] = useState('')
-  const [region, setRegion] = useState('')
-  const [risk, setRisk] = useState('')
-  const [owner, setOwner] = useState('')
+  const [query, setQuery] = useViewState('query', '')
+  const [region, setRegion] = useViewState('region', '')
+  const [risk, setRisk] = useViewState('risk', '')
+  const [owner, setOwner] = useViewState('owner', '')
   const allMatches = analysis.cards.filter(card => (!region || card.customer.region === region) && (!risk || card.risk === risk))
   const match = (value: string) => !query.trim() || value.toLowerCase().includes(query.trim().toLowerCase())
   const ids = new Set(allMatches.map(card => card.customer.id))
@@ -92,8 +92,8 @@ export function Work({ state, analysis, filter, setFilter, onCustomer, onCase, o
 }
 
 export function CustomerDirectory({ analysis, open }: { analysis: Analysis; open: (id: string) => void }) {
-  const [query, setQuery] = useState('')
-  const [onlyOpen, setOnlyOpen] = useState(false)
+  const [query, setQuery] = useViewState('query', '')
+  const [onlyOpen, setOnlyOpen] = useViewState('onlyOpen', false)
   const customers = analysis.cards.filter(card =>
     (!onlyOpen || card.balance > 0) && (card.customer.name + ' ' + card.customer.id).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => b.balance - a.balance || a.customer.name.localeCompare(b.customer.name))
@@ -120,7 +120,7 @@ export function CustomerCase({ id, state, analysis, back, onCase, onEditCustomer
   onEditCustomer: (customer: Customer) => void; onEditInvoice: (invoice: Invoice | undefined, customerId: string) => void;
   onEditContract: (contract: Contract | undefined, customerId: string) => void; active?: string; casePanel?: ReactNode;
 }) {
-  const [eventLimit, setEventLimit] = useState(12)
+  const [eventLimit, setEventLimit] = useViewState('eventLimit', 12)
   const card = analysis.cards.find(item => item.customer.id === id)
   if (!card) return <Empty>תיק הלקוח לא נמצא.</Empty>
   const { customer } = card

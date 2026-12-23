@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import { useState } from 'react'
 import { operationalCases } from './agent'
 import { cents } from './engine'
@@ -74,11 +75,11 @@ export function ActionDesk({
   role,
   compose,
 }: Desk & { role: Role; compose: (id: string) => void }) {
-  const [tab, choose] = useState('המלצות'),
-    [q, search] = useState(''),
-    [sort, order] = useState('דחיפות'),
+  const [tab, choose] = useViewState('tab', 'המלצות'),
+    [q, search] = useViewState('q', ''),
+    [sort, order] = useViewState('sort', 'דחיפות'),
     [err, fail] = useState(''),
-    [cap, more] = useState(30)
+    [cap, more] = useViewState('cap', 30)
   const matches = (...values: unknown[]) => values.join(' ').toLowerCase().includes(q.toLowerCase())
   const all = operationalCases(state)
   const rows = priorities(state).filter((r) => matches(r.customer?.name, r.item.id, r.label, r.owner))

@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import { useState } from 'react'
 import type { Desk } from './PlanningDesk'
 import { invoiceView, cents, shift } from './engine'
@@ -29,12 +30,12 @@ const columns = {
   pattern: 'הרגלי תשלום',
 }
 export function Explorer({ state, open, customer, save, role }: Desk & { role: Role }) {
-  const [v, set] = useState(defaults),
+  const [v, set] = useViewState('v', defaults),
     [name, rename] = useState(''),
     [selected, pick] = useState<string[]>([]),
     [error, fail] = useState('')
-  const [group, focus] = useState(''),
-    [limit, more] = useState(50)
+  const [group, focus] = useViewState('group', ''),
+    [limit, more] = useViewState('limit', 50)
   const update = (patch: Partial<View>) => {
     set({ ...v, ...patch })
     focus('')

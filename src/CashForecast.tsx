@@ -1,5 +1,6 @@
+import { useViewState } from './viewHistory'
 import { CalendarRange, ChevronLeft, ChevronRight } from './SignalIcon'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { Inflow } from './forecast'
 import { buildReceiptsCalendar, calendarLabels, calendarTitle, moveCalendar, type CalendarView } from './cashCalendar'
 import { validDate } from './engine'
@@ -33,9 +34,9 @@ export default function CashForecast({ state, overdue, openLate, openCase, openC
   state: State; overdue: number; openLate: () => void; openCase: (id: string) => void; openCustomer: (id: string) => void;
   openInvoice: (invoice: Invoice, customerId: string) => void;
 }) {
-  const [view, setView] = useState<CalendarView>('year')
-  const [anchor, setAnchor] = useState(state.today)
-  const [bucket, setBucket] = useState('')
+  const [view, setView] = useViewState<CalendarView>('view', 'year')
+  const [anchor, setAnchor] = useViewState('anchor', state.today)
+  const [bucket, setBucket] = useViewState('bucket', '')
   const detail = useRef<HTMLElement>(null)
   const forecast = buildReceiptsCalendar(state, view, anchor)
   const selected = [...forecast.quarters, ...forecast.buckets].find(row => bucketKey(row) === bucket)

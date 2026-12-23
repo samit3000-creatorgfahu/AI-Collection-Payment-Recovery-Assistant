@@ -1,3 +1,5 @@
+import { ViewControls } from './viewHistory'
+import { ChevronRight } from './SignalIcon'
 const ActionDesk=lazy(()=>import('./ActionDesk').then(m=>({default:m.ActionDesk})))
 import { TeamPanel } from './TeamPanel'
 import { lazy, Suspense } from 'react'
@@ -81,6 +83,9 @@ function App() {
   const [filter, setFilter] = useState<Filter>('all')
   const [customerId, setCustomer] = useState('')
   const [caseId, setCaseId] = useState('')
+  const [controls, setControls] = useState(new Map<string, unknown>())
+  const trail = useRef<{page: Page; filter: Filter; customerId: string; caseId: string; y: number; controls: Map<string, unknown>}[]>([])
+  const resetTrail = () => { trail.current = []; setControls(new Map()) }
   const [modal, setModal] = useState<ModalState>()
   const [toast, setToast] = useState<{ text: string; error: boolean }>()
   const [pending, setPending] = useState(false)
@@ -188,16 +193,42 @@ function App() {
     return () => clearTimeout(timer)
   }, [state, pending, ready])
 
-  const go = (next: Page) => { setPage(next); setMobileNav(false); window.scrollTo(0, 0) }
-  const openWork = (value: Filter) => { setFilter(value); go('work') }
-  const openCustomer = (id: string) => { setCustomer(id); setCaseId(''); go('customer') }
+  const go = (next: Page, target = '', nextFilter = filter, reset = false) => {
+    setMobileNav(false)
+    if (reset) resetTrail()
+    else if (page !== next || (next === 'collection' && caseId !== target) ||
+        (next === 'customer' && customerId !== target) || (next === 'work' && filter !== nextFilter)) {
+      trail.current.push({page, filter, customerId, caseId, y: window.scrollY, controls})
+      if (trail.current.length > 100) trail.current.shift()
+      setControls(new Map())
+    }
+    setPage(next)
+    setFilter(nextFilter)
+    window.scrollTo(0, 0)
+  }
+  const back = () => {
+    const last = trail.current.pop()
+    if (!last) return
+    setPage(last.page)
+    setCustomer(last.customerId)
+    setCaseId(last.caseId)
+    setFilter(last.filter)
+    setControls(last.controls)
+    setMobileNav(false)
+    requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+      window.scrollTo(0, last.y)
+    })
+  }
+  const openWork = (value: Filter) => go('work', '', value)
+  const openCustomer = (id: string, reset = false) => { setCustomer(id); setCaseId(''); go('customer', id, filter, reset) }
   const openInvoice = (item: Invoice | undefined, id: string) => setModal({ type: 'invoice', item, customerId: id })
-  const openCase = (id: string) => {
+  const openCase = (id: string, reset = false) => {
     const item = current.current.workflow?.cases[id]
     if (!item) return
     setCustomer(item.customerId)
     setCaseId(id)
-    go('collection')
+    go('collection', id, filter, reset)
   }
   const openBank = (id: string) => setModal({ type: 'check-bank', id })
   const close = () => setModal(undefined)
@@ -229,7 +260,7 @@ function App() {
       }
     }
     if (current.current.simulation) { go('simulation'); return }
-    go('checks')
+    go('checks', '', 'all', !checking)
   }
   const exitChecks = () => {
     if (lock.current || !workingSnapshot.current) return
@@ -240,7 +271,7 @@ function App() {
     setChecking(false)
     setLocalModel(false)
     close()
-    go('dashboard')
+    go('dashboard', '', 'all', true)
     if (!storageError) void loadState().then(stored => {
       if (stored && !lock.current && !workingSnapshot.current && current.current === snapshot) {
         current.current = stored
@@ -264,7 +295,7 @@ function App() {
         setChecking(true)
         setLocalModel(false)
         close()
-        go('simulation')
+        go('simulation', '', 'all', true)
       }
       if (navigator.locks) await navigator.locks.request('voyager-state-write', change)
       else await change()
@@ -314,11 +345,14 @@ function App() {
     </aside>
     <div className="app-body">
       <header className="topbar"><div className="top-location"><button ref={mobileMenuButton} className="icon-button burger" onClick={() => setMobileNav(true)} aria-label="פתיחת ניווט" aria-expanded={mobileNav} aria-controls="main-nav"><Menu size={22} /></button>
+        <button type="button" className="history-back" onClick={back} disabled={!trail.current.length || pending}
+          aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם"><ChevronRight size={18}/><span>חזרה</span></button>
         <span>סביבת עבודה</span><i>/</i><strong>{page === 'customer' ? 'תיק לקוח' : page === 'collection' ? 'אירוע גבייה' : page === 'checks' ? 'סביבת בדיקה' : page === 'icons' ? 'ספריית אייקונים' : navigation.find(item => item.id === page)?.label}</strong></div>
         <div className={'top-actions' + (checking ? ' checking' : '')}>
           {checking ? <><button className="link top-checks" aria-label={state.simulation ? 'סימולציה מבודדת' : 'סביבת בדיקה'} onClick={openChecks}><FlaskConical size={15} /><span>{state.simulation ? 'סימולציה מבודדת' : 'סביבת בדיקה'}</span></button>
             <button className="button secondary" onClick={exitChecks}>חזרה לנתוני העבודה</button></> : null}
           <button className="icon-button" title="מילון מונחים" onClick={() => setModal({ type: 'glossary' })} aria-label="מילון מונחים ועזרה"><CircleHelp size={20} /></button></div></header>
+      <ViewControls.Provider value={controls}>
       <main id="main-content" className="content" tabIndex={-1}>
         {storageError && <p className="error" role="alert">{storageError}</p>}
         {!ready && <div className="loading" role="status">טוען את סביבת העבודה</div>}
@@ -411,6 +445,7 @@ function App() {
           addExtended={() => { void commit(addExtendedChecks, 'תרחישים מתקדמים נטענו בסביבת הבדיקה').catch(uiError) }} />}
         <footer className="main-footer"><span><bdi>Vicarius</bdi> · אב־טיפוס לתפעול גבייה</span></footer>
       </main>
+      </ViewControls.Provider>
     </div>
     {toast && <div className={'toast' + (toast.error ? ' toast-error' : '')} role={toast.error ? 'alert' : 'status'}>{toast.error ? <CircleAlert size={19} /> : <Check size={19} />}{toast.text}
       <button className="icon-button" onClick={() => setToast(undefined)} aria-label="סגירת הודעה"><X size={16} /></button></div>}
@@ -487,10 +522,10 @@ function App() {
       <div className="modal-footer"><button className="button primary" disabled={pending} onClick={() => {
         void commit(() => seed(modal.scenario), 'התרחיש נטען').then(() => {
           close()
-          if (!modal.focus) { go('dashboard'); return }
+          if (!modal.focus) { go('dashboard', '', 'all', true); return }
           const focus = casesOf(current.current).find(item => item.customerId === modal.focus && item.invoiceId)
-          if (focus) openCase(focus.id)
-          else openCustomer(modal.focus)
+          if (focus) openCase(focus.id, true)
+          else openCustomer(modal.focus, true)
         }).catch(uiError)
       }}><RotateCcw size={16} />אישור וטעינה</button><button className="button secondary" onClick={close}>ביטול</button></div></Modal>}
   </div>

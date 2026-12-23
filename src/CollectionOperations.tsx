@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import {buildForecast} from './forecast'
 import {money} from './ui'
 import { AutomationHistory, Bot, Dispute, Landmark, ListTodo } from './SignalIcon'
@@ -175,11 +176,11 @@ export function CollectionOperations({ state, role, setRole, control, toggle, ev
   toggle: () => Promise<void>; evaluate: () => Promise<void>;
   open: OpenCase; bank: ReactNode; checking: boolean; model: boolean; setModel: (value: boolean) => void;
 }) {
-  const [tab, setTab] = useState<OperationTab>('agent')
-  const [filter, setFilter] = useState('')
-  const [owner, setOwner] = useState('')
-  const [taskSearch, setTaskSearch] = useState('')
-  const [taskSort, setTaskSort] = useState('priority')
+  const [tab, setTab] = useViewState<OperationTab>('tab', 'agent')
+  const [filter, setFilter] = useViewState('filter', '')
+  const [owner, setOwner] = useViewState('owner', '')
+  const [taskSearch, setTaskSearch] = useViewState('taskSearch', '')
+  const [taskSort, setTaskSort] = useViewState('taskSort', 'priority')
   const [editing, setEditing] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)

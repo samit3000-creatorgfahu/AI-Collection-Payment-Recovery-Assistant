@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import { CaseWorkflow } from './CaseWorkflow'
 import { resolvePermission, taskDeadline } from './agent'
 import { canAct, collectionPolicy, type Role } from './collectionPolicy'
@@ -138,7 +139,7 @@ export function CollectionDetail({ state, item, openCustomer, reply, compose, ad
   selectBank: (id: string) => void; resolve: (taskId: string, result: string, accepted: boolean) => Promise<void>;
   simulate: (kind: 'bounce' | 'support') => Promise<void>
 }) {
-  const [selected, selectIssue] = useState('')
+  const [selected, selectIssue] = useViewState('selected', '')
   const [result, setResult] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

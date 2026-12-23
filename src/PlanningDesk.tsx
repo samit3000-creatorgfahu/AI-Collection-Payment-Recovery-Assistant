@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import { useState } from 'react'
 import { cashStudy, modes, type Mode, type Assumptions } from './planning'
 import { shift } from './engine'
@@ -10,12 +11,12 @@ export type Desk = {
   save: (fn: (s: State) => State, msg?: string) => Promise<void>
 }
 export function Planning({ state, open, customer, save }: Desk) {
-  const [mode, setMode] = useState<Mode>('expected')
-  const [end, setEnd] = useState(shift(state.today, 29))
-  const [who, setWho] = useState(state.customers[0]?.id ?? '')
-  const [offset, setOffset] = useState(30),
-    [percent, setPercent] = useState(15)
-  const [plan, set] = useState<Assumptions>(state.assumptions ?? { floor: 0, entries: [] })
+  const [mode, setMode] = useViewState<Mode>('mode', 'expected')
+  const [end, setEnd] = useViewState('end', shift(state.today, 29))
+  const [who, setWho] = useViewState('who', state.customers[0]?.id ?? '')
+  const [offset, setOffset] = useViewState('offset', 30),
+    [percent, setPercent] = useViewState('percent', 15)
+  const [plan, set] = useViewState<Assumptions>('plan', state.assumptions ?? { floor: 0, entries: [] })
   const [error, alert] = useState('')
   let report, issue
   try {

@@ -307,3 +307,18 @@ body { font-size: 14px; }
 .customer-timeline .line-list > div { align-items: start; }
 .customer-timeline details { max-width: 75ch; min-width: 0; }
 .customer-timeline .customer-event-list { max-width: 100%; }
+
+.topbar { position: sticky; top: 0; z-index: 3; }
+.history-back {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  padding: 6px 9px; min-height: 34px; font: inherit; font-weight: 650;
+  background: white; color: #22438a; border: 1px solid #cbd6e6; border-radius: 6px;
+}
+.history-back:enabled:hover { background: #edf3ff; border-color: #8198c7; }
+.history-back:disabled { color: #68788d; cursor: default; background: transparent; }
+@media (max-width: 650px) {
+  .history-back { padding: 5px; min-width: 34px; justify-content: center; }
+  .history-back span { display:none; }
+  .top-location { overflow:hidden; }
+  .top-actions { flex:none; }
+}

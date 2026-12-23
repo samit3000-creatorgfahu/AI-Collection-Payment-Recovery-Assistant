@@ -1,3 +1,4 @@
+import { useViewState } from './viewHistory'
 import { useState } from 'react'
 import { draftProofRequest } from './emailDraft'
 import { approvals, type Approval, type ApprovalCommand } from './approval'
@@ -67,7 +68,7 @@ export function ApprovalCenter({ state, role, setRole, pending, decide, openCase
   decide: (item: Approval, command: ApprovalCommand) => Promise<void>; openCase: (id: string) => void;
 }) {
   const requests = approvals(state)
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useViewState('selected', '')
   const item = requests.find(request => request.id === selected) ?? requests[0]
   const history = [...(state.approvalHistory ?? [])].reverse()
   const latest = history[0]

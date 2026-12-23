@@ -1,5 +1,6 @@
+import { useViewState } from './viewHistory'
 import { Activity, ArrowLeft, Bot, CalendarDays, ChevronLeft, CircleAlert, ClipboardList, Company, Database, Flag, Send, Wallet } from './SignalIcon'
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { approvals } from './approval'
 import { operationalCases } from './agent'
 import { buildForecast } from './forecast'
@@ -82,7 +83,7 @@ export default function Dashboard({ state, analysis, onOpen, onCase, onCustomer,
   state: State; analysis: Analysis; onOpen: OpenWork; onCase: (id: string) => void;
   onCustomer: (id: string) => void; onApprovals: () => void; controls: ReactNode
 }) {
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useViewState('selectedId', '')
   const active = operationalCases(state).filter(row => row.item.status !== 'complete')
   const visible = active.slice(0, 4)
   const selected = visible.find(row => row.item.id === selectedId) ?? visible[0]

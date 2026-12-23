@@ -1,5 +1,6 @@
+import { useViewState } from './viewHistory'
 import { strategyLabels } from './feedback'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { historicalMetrics } from './historicalMetrics'
 import { managementFacts } from './agent'
 import { daysBetween, shift } from './engine'
@@ -10,8 +11,8 @@ export function ManagementMetrics({ state, openCase, openCustomer, openInvoice, 
   state: State; openCase: (id: string) => void; openCustomer: (id: string) => void;
   openInvoice: (id: string) => void; openOperations: () => void;
 }) {
-  const [range, setRange] = useState(30)
-  const [age, setAge] = useState('')
+  const [range, setRange] = useViewState('range', 30)
+  const [age, setAge] = useViewState('age', '')
   const start = shift(state.today, 1 - range)
   const facts = useMemo(() => managementFacts(state, start, state.today), [state, start])
   const history = useMemo(() => historicalMetrics(state, start), [state, start])

@@ -1,5 +1,6 @@
+import { useViewState } from './viewHistory'
 import { ArrowLeft, Clock, Filter as FilterIcon, ListChecks } from './SignalIcon'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { operationalSummary, regions, tiers, type Exposure } from './analytics'
 import type { Invoice, State } from './types'
 import { Empty, formatDate, Header, Money, SectionTitle } from './ui'
@@ -28,9 +29,9 @@ function ExposureChart({ title, subtitle, groups, current, inspect, tone }: {
 export default function InsightsPage({ state, openCustomer, openCase, openInvoice }: {
   state: State; openCustomer: (id: string) => void; openCase: (id: string) => void; openInvoice: (invoice: Invoice, customerId: string) => void
 }) {
-  const [region, setRegion] = useState('')
-  const [tier, setTier] = useState('')
-  const [selected, select] = useState('')
+  const [region, setRegion] = useViewState('region', '')
+  const [tier, setTier] = useViewState('tier', '')
+  const [selected, select] = useViewState('selected', '')
   const detail = useRef<HTMLElement>(null)
   const insight = operationalSummary(state, region, tier)
   const top = insight.ranking[0]
