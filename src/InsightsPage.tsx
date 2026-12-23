@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Filter as FilterIcon, Landmark, ListChecks } from './SignalIcon'
+import { ArrowLeft, Clock, Filter as FilterIcon, ListChecks } from './SignalIcon'
 import { useRef, useState } from 'react'
 import { operationalSummary, regions, tiers, type Exposure } from './analytics'
 import type { Invoice, State } from './types'

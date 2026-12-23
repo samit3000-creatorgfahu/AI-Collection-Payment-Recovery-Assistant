@@ -1,4 +1,4 @@
-import type { ActionType, CaseEvent, CaseRecord, Customer, EventType, Invoice, Owner, Recommendation, Risk, State, Status } from './types'
+import type { ActionType, CaseEvent, CaseRecord, EventType, Invoice, Owner, Recommendation, Risk, State, Status } from './types'
 
 const DAY = 86400000
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY)

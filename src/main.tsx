@@ -1,3 +1,4 @@
+const ActionDesk=lazy(()=>import('./ActionDesk').then(m=>({default:m.ActionDesk})))
 import { TeamPanel } from './TeamPanel'
 import { lazy, Suspense } from 'react'
 import {Invoice as InvoiceIcon, Mail as MailIcon} from './SignalIcon'
@@ -8,7 +9,7 @@ import { EmployeeEmailForm } from './EmployeeEmailForm'
 import { ApprovalCenter } from './ApprovalCenter'
 import { approvals, executeApproval } from './approval'
 import { IconGallery } from './IconGallery'
-import { SimulationPage } from './SimulationPage'
+const SimulationPage=lazy(()=>import('./SimulationPage').then(m=>({default:m.SimulationPage})))
 import { createSimulation, simulate, type Profile } from './simulation'
 import { shift } from './engine'
 import { ApprovalGate, Sandbox, Bot, ChartNoAxesCombined, CalendarDays, CalendarRange, BriefcaseBusiness, Users, Check, CircleAlert, CircleHelp, Database, FlaskConical, LayoutDashboard, ListTodo, Menu, RotateCcw, X } from './SignalIcon'
@@ -39,7 +40,7 @@ import { CustomerCase, CustomerDirectory, Work } from './Work'
 import './style.css'
 import './signal.css'
 
-type Page = 'explorer' | 'planning' | 'dashboard' | 'manager' | 'operations' | 'work' | 'data' | 'forecast' | 'insights' | 'checks' | 'customer' | 'collection' | 'simulation' | 'approvals' | 'icons' | 'customers'
+type Page = 'actions' | 'explorer' | 'planning' | 'dashboard' | 'manager' | 'operations' | 'work' | 'data' | 'forecast' | 'insights' | 'checks' | 'customer' | 'collection' | 'simulation' | 'approvals' | 'icons' | 'customers'
 type ModalState = { type: 'glossary' } | { type: 'intake' } | { type: 'customer'; item?: Customer } |
   { type: 'contract'; item?: Contract; customerId: string } | { type: 'invoice'; item?: Invoice; customerId: string } |
   { type: 'incoming'; caseId: string } | { type: 'employee-email'; caseId: string } | { type: 'new-bank'; invoiceId?: string } | { type: 'check-bank'; id: string } |
@@ -54,6 +55,7 @@ const workNav = [
   { id: 'dashboard', label: 'סקירת גבייה', icon: LayoutDashboard },
   { id: 'work', label: 'אירועי גבייה', icon: ListTodo },
   { id: 'approvals', label: 'מרכז אישורים', icon: ApprovalGate },
+  { id: 'actions', label: 'פניות והמלצות', icon: MailIcon },
   { id: 'explorer', label: 'חקירת חשבוניות', icon: InvoiceIcon },
   { id: 'operations', label: 'מרכז תפעול', icon: Bot },
 ] as const
@@ -325,6 +327,7 @@ function App() {
             onClick={() => item.id === 'work' ? openWork('all') : go(item.id)}><item.icon size={16} />{item.label}</button>)}
         </nav>}
         {ready && <Suspense fallback={<p role="status">טוען נתונים</p>}>
+          {page==='actions'&&<ActionDesk {...desk} role={role} compose={caseId=>setModal({type:'employee-email',caseId})}/>}
           {page==='explorer'&&<Explorer {...desk} role={role}/>}
           {page==='planning'&&<Planning {...desk}/>}
         </Suspense>}
@@ -344,12 +347,12 @@ function App() {
           control={command => commit(prior => applyControl(prior, role, command))}
           evaluate={() => commit(prior => { requireRole(role, 'outreach'); return prior }, 'התיקים נבדקו מחדש')}
           toggle={() => commit(prior => { requireRole(role, 'policy'); return { ...prior, auto: !prior.auto } })} />}
-        {ready && page === 'simulation' && <SimulationPage state={state} pending={pending} open={openCase}
+        {ready && page === 'simulation' && <Suspense fallback={<p role='status'>טוען סביבת עבודה</p>}><SimulationPage state={state} pending={pending} open={openCase}
           openIcons={() => go('icons')} openApprovals={() => go('approvals')}
           resume={() => enterSimulation(() => loadState(true))}
           load={(profile: Profile, scenario, fixture) => enterSimulation(() => createSimulation(profile, scenario, fixture))}
           pause={() => commit(prior => prior.simulation ? { ...prior, simulation: { ...prior.simulation, running: !prior.simulation.running } } : prior)}
-          advance={days => commit(prior => simulate(prior, shift(prior.today, days)))} />}
+          advance={days => commit(prior => simulate(prior, shift(prior.today, days)))} /></Suspense>}
         {ready&&page==='simulation'&&state.simulation?.team&&<TeamPanel {...desk} pending={pending} setRole={setRole}/>}
         {ready && page === 'icons' && <IconGallery back={() => go('simulation')} />}
         {ready && page === 'approvals' && <ApprovalCenter state={state} role={role} setRole={setRole} pending={pending} openCase={openCase}

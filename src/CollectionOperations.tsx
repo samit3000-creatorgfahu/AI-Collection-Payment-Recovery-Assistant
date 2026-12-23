@@ -1,3 +1,5 @@
+import {buildForecast} from './forecast'
+import {money} from './ui'
 import { AutomationHistory, Bot, Dispute, Landmark, ListTodo } from './SignalIcon'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { decisionLabels, operationalCases, type ControlCommand, type OperationalCase } from './agent'
@@ -114,13 +116,28 @@ function answerQuestion(rows: OperationalCase[], question: string, context: stri
     ids: matching.slice(0, 6).map(row => row.item.id) }
 }
 
-function Assistant({ rows, role, control, open }: { rows: OperationalCase[]; role: Role; control: (command: ControlCommand) => Promise<void>; open: OpenCase }) {
+function Assistant({ rows, role, control, open,state }: { state: State; rows: OperationalCase[]; role: Role; control: (command: ControlCommand) => Promise<void>; open: OpenCase }) {
   const [question, setQuestion] = useState('')
   const [answers, setAnswers] = useState<Answer[]>([])
   const [pending, setPending] = useState(false)
   const send = (query: string) => {
     if (!query.trim()) return
-    const answer = answerQuestion(rows, query.trim(), answers.at(-1)?.ids ?? [], role)
+    let answer = answerQuestion(rows, query.trim(), answers.at(-1)?.ids ?? [], role)
+    if(!answer.command && /חודש הבא|next month|טעויות חיוב|שגיאות חיוב|billing errors|מחלקה.*עיכוב/i.test(query)){
+      const active=rows.filter(r=>r.item.status!=='complete'&&r.amount>0)
+      if(/חודש הבא|next month/i.test(query)){
+       const next=shift(state.today.slice(0,7)+'-01',32).slice(0,7)
+       const flows=buildForecast(state,65,'schedule').inflows.filter(f=>f.date.startsWith(next))
+       answer={question:query,text:'צפי לפי פירעון והתחייבויות בחודש '+next+' · '+money(flows.reduce((n,f)=>n+f.amount,0))+' · לא כולל חוב ללא מועד ודאי. לפירוט מלא עברו לתכנון תזרים.',ids:[...new Set(flows.map(f=>f.invoiceId).filter(id=>state.workflow?.cases[id]))].slice(0,6)}
+      }else{
+       const byTeam=query.includes('מחלקה')
+       const totals=new Map<string,number>()
+       for(const r of active)if(r.item.task&&r.overdue)totals.set(r.item.task.owner,(totals.get(r.item.task.owner)??0)+r.amount)
+       const owner=[...totals].sort((a,b)=>b[1]-a[1])[0]?.[0]
+       const affected=active.filter(r=>byTeam?owner&&r.item.task?.owner===owner&&r.overdue:r.blockers.some(b=>b.kind==='billing')).sort((a,b)=>b.amount-a.amount)
+       answer={question:query,text:affected.length?(byTeam?'החשיפה הגבוהה ביותר באיחור משויכת ל'+owner+'. שיוך אינו הוכחה לגורם העיכוב.':'בירורי חיוב פתוחים, טרם הוכחה טעות.')+' יתרה '+money(affected.reduce((n,r)=>n+r.amount,0)):'אין רשומות תואמות.',ids:affected.slice(0,6).map(r=>r.item.id)}
+      }
+    }
     setAnswers(items => [...items.map(item => item.command ? { ...item, command: undefined, result: 'ההצעה הוחלפה בשאלה חדשה.' } : item), answer])
     setQuestion('')
   }
@@ -134,7 +151,7 @@ function Assistant({ rows, role, control, open }: { rows: OperationalCase[]; rol
     setAnswers(items => items.map((item, i) => i === index ? { ...item, command: undefined, result } : item))
   }
   return <section className="card detail-card"><SectionTitle title="עוזר גבייה" subtitle="תשובות המבוססות על רשומות התיקים. פעולות מתבצעות לאחר אישור ובהתאם לתפקיד." />
-    <div className="inline-actions">{['אילו תיקים דחופים היום?', 'אילו תיקים מחכים לאימות בבנק?', 'איפה יש מחלוקות פתוחות?'].map(query =>
+    <div className="inline-actions">{['אילו תיקים דחופים היום?', 'אילו תיקים מחכים לאימות בבנק?', 'איפה יש מחלוקות פתוחות?', 'כמה צפוי בחודש הבא?', 'כמה כסף מעוכב בגלל טעויות חיוב?', 'לאיזו מחלקה משויך העיכוב הגדול ביותר?'].map(query =>
       <button className="button secondary" key={query} onClick={() => send(query)} disabled={pending}>{query}</button>)}</div>
     <div className="assistant-dialogue" aria-live="polite">{answers.map((answer, index) => <article key={index}>
       <strong dir="auto">{answer.question}</strong><p className="assistant-answer" dir="auto">{answer.text}</p>
@@ -261,7 +278,7 @@ export function CollectionOperations({ state, role, setRole, control, toggle, ev
           </div>)}</div> : <Empty>אין דיווחים פתוחים.</Empty>}
       </section>{bank}
     </>}
-    {tab === 'assistant' && <Assistant rows={rows} role={role} control={control} open={open} />}
+    {tab === 'assistant' && <Assistant state={state} rows={rows} role={role} control={control} open={open} />}
   </>
 }
 

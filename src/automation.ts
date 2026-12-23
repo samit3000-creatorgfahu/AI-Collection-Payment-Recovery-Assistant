@@ -3,8 +3,8 @@ import { draftProofRequest, draftRoutineEmail } from './emailDraft'
 import { collectionPolicy, requireRole, roleLabels, type Role } from './collectionPolicy'
 import { containsModelInstruction, messageText, validateModelResult, type ModelAttempt } from './agentModel'
 import { approvedPlan, remainingPlan } from './paymentPlans'
-import { analyze, cents, daysBetween, invoiceView, normalized, shift, validDate } from './engine'
-import type { Allocation, Attachment, BankEntry, CaseDocument, CollectionCase, Intent, IntentKind, IssueKind, Step, Task, Workflow } from './automationTypes'
+import { analyze, cents, invoiceView, normalized, shift, validDate } from './engine'
+import type { Allocation, Attachment, BankEntry, CollectionCase, Intent, IntentKind, IssueKind, Step, Task, Workflow } from './automationTypes'
 import type { Contract, Customer, Invoice, Owner, State } from './types'
 
 type ActiveState = State & { workflow: Workflow }
