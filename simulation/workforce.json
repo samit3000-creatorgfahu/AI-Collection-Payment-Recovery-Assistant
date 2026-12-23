@@ -1,0 +1,13 @@
+{
+ "staff":[
+ {"name":"רוני נווה","job":"manager","area":"ניהול גבייה","quota":30},
+ {"name":"נועה ישראלי","job":"collector","area":"גבייה · מסמכים","quota":8},
+ {"name":"רז נבו","job":"collector","area":"גבייה · שיחות","quota":5},
+ {"name":"אלה אמיר","job":"collector","area":"גבייה · לקוחות מפתח","quota":6},
+ {"name":"בר לביא","job":"finance","area":"בדיקות כספים","quota":10},
+ {"name":"עדי רון","job":"success","area":"הצלחת לקוח","quota":6},
+ {"name":"גל שחר","job":"sales","area":"מכירות וחוזים","quota":7},
+ {"name":"שי טל","job":"executive","area":"סמנכ״ל כספים","quota":4}
+ ],
+ "phoneEvery":4,"responseHours":2,"shiftStart":9,"shiftEnd":17,"reservePercent":50
+}

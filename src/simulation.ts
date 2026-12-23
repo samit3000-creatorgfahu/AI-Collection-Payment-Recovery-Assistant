@@ -1,3 +1,4 @@
+import {team, runShift, nextBusinessDay, type Workforce} from './workforce'
 import source from '../simulation/companies/vicarius-demo/company.json'
 import scenarioSource from '../simulation/scenarios/catalog.json'
 import { runAgentCycle, taskDeadline } from './agent'
@@ -8,7 +9,7 @@ import { owners, type Customer, type Owner, type State } from './types'
 
 export const profiles = ['small', 'standard', 'stress'] as const
 export type Profile = typeof profiles[number]
-const behaviors = ['pay', 'docs', 'partial', 'missed', 'billing', 'service', 'plan', 'bounce', 'silence', 'deferral', 'claim', 'ineffective', 'ambiguous'] as const
+const behaviors = ['promise','pay', 'docs', 'partial', 'missed', 'billing', 'service', 'plan', 'bounce', 'silence', 'deferral', 'claim', 'ineffective', 'ambiguous'] as const
 type Behavior = typeof behaviors[number]
 type Scenario = { id: string; title: string; behaviors: Behavior[] }
 export const simulationScenarios = scenarioSource as Scenario[]
@@ -21,7 +22,7 @@ type EventKind = 'reply' | 'payment' | 'deposit' | 'support' | 'bounce' | 'escal
 type SimEvent = { id: string; caseId: string; date: string; kind: EventKind; amount?: number; detail?: string; failed?: boolean; skipped?: boolean }
 export type Simulation = {
   fixture: Fixture; runId?: string; profile: Profile; scenario: string; running: boolean;
-  roster: Record<string, Behavior>; queued: SimEvent[]; journal: SimEvent[];
+  team?:Workforce; roster: Record<string, Behavior>; queued: SimEvent[]; journal: SimEvent[];
 }
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -109,6 +110,7 @@ export function createSimulation(profile: Profile, scenarioId: string, fixture =
       state.invoices.push({ id, contractId, issued, due, amount, reportedBalance: amount - credit - paid,
         billingName: name, credit, revisedDue: '', source: 'demo', reviewed: 'valid', invalidReason: '' })
       if (position === 5 && index < scenario.behaviors.length) state.simulation!.roster[id] = scenario.behaviors[index]
+      if(scenarioId==='company'&&position>=4&&!paid&&!state.simulation!.roster[id])state.simulation!.roster[id]=scenario.behaviors[random(scenario.behaviors.length)]
       if (!paid) continue
       const date = shift(issued, Math.min(age, terms + random(39) - 12))
       const receipt = { id: 'SIM-R-' + id, contractId, invoiceId: id, date, amount: paid, verified: true, refunded: 0 }
@@ -117,6 +119,7 @@ export function createSimulation(profile: Profile, scenarioId: string, fixture =
         currency: 'USD', status: 'verified', allocations: [{ invoiceId: id, amount: paid }], sent: true, legacyReceiptId: receipt.id })
     }
   }
+  if(scenarioId==='company')state.simulation!.team=team(state)
   return state
 }
 
@@ -140,8 +143,17 @@ function queueResponses(state: State) {
     if (!behavior || item.status === 'complete') continue
     const outgoing = item.mails.find(mail => mail.direction === 'out' && mail.result === 'sent')
     if (!outgoing) continue
-    const next = shift(state.today, 1)
+    const w=runtime.team
+    const wallet=w?.wallets[item.customerId]
+    if(w&&(!wallet||w.manual===item.customerId||w.disabled.includes(item.customerId)))continue
+    let next=shift(state.today,wallet?.delay??1)
+    if(w&&[0,6].includes(new Date(next).getUTCDay()))next=nextBusinessDay(next)
+    if(wallet?.phone&&!w?.log.some(m=>m.id==='call:'+item.id)&&!item.mails.some(m=>m.direction==='in'))continue
     const promiseDate = shift(state.today, 5)
+    if(behavior==='promise'){
+      enqueue(item.id,'customer',next,'reply','We promise to pay on '+shift(next,5)+'.')
+      if(item.promise&&!item.hold)enqueue(item.id,'kept',shift(item.promise,-2),'payment')
+    }
     if (behavior === 'pay' || behavior === 'partial' || behavior === 'ambiguous') enqueue(item.id, 'customer', next, 'payment', behavior)
     if (behavior === 'ineffective' && item.mails.some(mail => mail.direction === 'out' && mail.result === 'sent' && mail.strategy?.kind === 'clarify')) {
       enqueue(item.id, 'after-clarification', next, 'payment')
@@ -161,7 +173,7 @@ function queueResponses(state: State) {
     if (behavior === 'billing') enqueue(item.id, 'customer', next, 'reply', 'I dispute this incorrect invoice. Please confirm the line-item price.')
     if (behavior === 'service') {
       enqueue(item.id, 'customer', next, 'reply', 'אנחנו מעכבים תשלום בגלל תקלה בשירות.')
-      if (item.task?.kind === 'service') enqueue(item.id, 'support', shift(state.today, 5), 'support')
+      if (!w&&item.task?.kind === 'service') enqueue(item.id, 'support', shift(state.today, 5), 'support')
     }
     if (behavior === 'missed') enqueue(item.id, 'customer', next, 'reply', 'We promise to pay on ' + promiseDate + '.')
     if (behavior === 'plan') enqueue(item.id, 'customer', next, 'reply', 'We need a payment plan in two installments.')
@@ -194,7 +206,9 @@ function applyEvent(state: State, event: SimEvent): State {
     id: event.id, address: customer.contact, subject: 'Re: ' + item.invoiceId, body: event.detail!,
   })
   const balance = invoice ? invoiceView(invoice, state).balance : 0
-  const amount = event.detail === 'partial' ? Math.floor(cents(balance) / 2) / 100 : balance
+  const wallet=state.simulation?.team?.wallets[item.customerId]
+  const amount = Math.min(wallet?.cash??balance,event.detail === 'partial' ? Math.floor(cents(balance) / 2) / 100 : balance)
+  if(wallet&&amount<=0)return receiveMail(state,item.id,{id:event.id,address:customer.contact,subject:'Re: '+item.invoiceId,body:'We need a payment plan in two installments.'})
   if (!amount) return state
   const updated = receiveMail(state, item.id, {
     id: event.id, address: customer.contact, subject: 'Re: ' + item.invoiceId,
@@ -202,6 +216,8 @@ function applyEvent(state: State, event: SimEvent): State {
     documentReference: reference,
     attachment: { name: reference + '.txt', blob: new Blob(['Synthetic remittance advice\nInvoice: ' + item.invoiceId + '\nReference: ' + reference + '\nUSD ' + amount], { type: 'text/plain' }) },
   })
+  if(wallet)updated.simulation!.team!.wallets[item.customerId].cash=(cents(wallet.cash)-cents(amount))/100
+  event.amount=amount
   updated.simulation!.queued.push({ id: item.id + ':deposit', caseId: item.id, kind: 'deposit', date: shift(state.today, 2), amount, ...(event.detail === 'ambiguous' ? { detail: 'ambiguous' } : {}) })
   return updated
 }
@@ -212,13 +228,20 @@ export function simulate(prior: State, target = prior.today): State {
   }
   let state = structuredClone(prior)
   do {
-    if (state.today < target) state.today = shift(state.today, 1)
+    if (state.today < target) {
+      state.today = shift(state.today, 1)
+      if(state.simulation?.team)state.simulation.team.hour=9
+    }
     const runtime = state.simulation!
     const due = runtime.queued.filter(event => event.date <= state.today).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
     runtime.queued = runtime.queued.filter(event => event.date > state.today)
     for (const event of due) {
       try {
         const item = state.workflow?.cases[event.caseId]
+        const team=state.simulation!.team
+        if(item&&team&&['reply','payment','bounce'].includes(event.kind)&& (team.manual===item.customerId||team.disabled.includes(item.customerId))){
+          state.simulation!.queued.push(event);continue
+        }
         const skipped = !item || item.status === 'complete' || (event.kind === 'escalation' && item.task?.id !== event.detail)
         if (!skipped) state = applyEvent(state, event)
         state.simulation!.journal.push(skipped ? { ...event, skipped } : event)
@@ -227,7 +250,21 @@ export function simulate(prior: State, target = prior.today): State {
       }
     }
     state = runAgentCycle(state)
+    if(state.simulation?.team)state=runShift(state)
     queueResponses(state)
   } while (state.today < target)
   return state
+}
+
+export function intervene(prior:State,id:string,kind:'reply'|'payment'|'partial',body:string){
+ const s=structuredClone(prior), runtime=s.simulation, item=s.workflow?.cases[id]
+ if(!runtime?.team||!item||item.status==='complete'||runtime.team.manual!==item.customerId) throw Error('יש לבחור לקוח ותיק פעיל')
+ if(kind==='reply'&&(!body.trim()||body.length>1000))throw Error('נדרש תוכן להודעה')
+ if(item.paymentReported||item.status==='bank'||runtime.queued.some(e=>e.caseId===id&&e.kind==='deposit'))throw Error('העברה קיימת בבדיקה')
+ const event:SimEvent={caseId:id,id:id+':manual:'+runtime.journal.length,date:s.today,kind:kind==='reply'?'reply':'payment',detail:kind==='reply'?body.trim():kind}
+ runtime.queued=runtime.queued.filter(e=>e.caseId!==id||!['payment','reply','bounce'].includes(e.kind))
+ runtime.roster[id]='silence'
+ const updated=applyEvent(s,event)
+ updated.simulation!.journal.push(event)
+ return updated
 }

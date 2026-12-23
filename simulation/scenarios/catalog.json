@@ -1,4 +1,5 @@
 [
+  { "id":"company", "title":"חברה פעילה · צוות ולקוחות", "behaviors":["promise","docs","partial","service","billing","silence","plan","ambiguous","pay","missed","deferral","claim"] },
   { "id": "portfolio", "title": "יום עבודה במחלקת הגבייה", "behaviors": ["pay", "docs", "partial", "missed", "billing", "service", "plan", "bounce", "silence", "deferral", "claim"] },
   { "id": "payments", "title": "מתזכורת ועד קבלה", "behaviors": ["pay", "claim", "partial", "docs"] },
   { "id": "exceptions", "title": "מחלוקות וחריגי מסירה", "behaviors": ["service", "billing", "bounce", "silence"] },

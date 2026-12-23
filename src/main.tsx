@@ -1,3 +1,4 @@
+import { TeamPanel } from './TeamPanel'
 import { lazy, Suspense } from 'react'
 import {Invoice as InvoiceIcon, Mail as MailIcon} from './SignalIcon'
 import './lab.css'
@@ -181,7 +182,7 @@ function App() {
     const timer = window.setTimeout(() => {
       void commit(prior => prior.simulation?.running ? simulate(prior, shift(prior.today, 1)) : prior)
         .catch(error => { setToast({ text: error.message, error: true }) })
-    }, 2500)
+    }, state.simulation.team?.speed??2500)
     return () => clearTimeout(timer)
   }, [state, pending, ready])
 
@@ -349,6 +350,7 @@ function App() {
           load={(profile: Profile, scenario, fixture) => enterSimulation(() => createSimulation(profile, scenario, fixture))}
           pause={() => commit(prior => prior.simulation ? { ...prior, simulation: { ...prior.simulation, running: !prior.simulation.running } } : prior)}
           advance={days => commit(prior => simulate(prior, shift(prior.today, days)))} />}
+        {ready&&page==='simulation'&&state.simulation?.team&&<TeamPanel {...desk} pending={pending} setRole={setRole}/>}
         {ready && page === 'icons' && <IconGallery back={() => go('simulation')} />}
         {ready && page === 'approvals' && <ApprovalCenter state={state} role={role} setRole={setRole} pending={pending} openCase={openCase}
           decide={(request, command) => commit(prior => executeApproval(prior, request, role, command), 'ההחלטה נשמרה')} />}

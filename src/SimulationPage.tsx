@@ -85,7 +85,7 @@ export function SimulationPage({ state, pending, resume, load, pause, advance, o
       <section className="card detail-card">
         <SectionTitle title="שעון סימולציה" subtitle={simulation ? simulationScenarios.find(item => item.id === simulation.scenario)?.title : 'בחרו תיק ותרחיש כדי להתחיל.'}><Clock size={21} /></SectionTitle>
         {simulation ? <>
-          <div className="simulation-clock"><strong>{formatDate(state.today)}</strong><span className={'pill ' + (simulation.running ? 'blue' : 'muted')}>{simulation.running ? 'פועל · יום כל 2.5 שניות' : 'מושהה'}</span></div>
+          <div className="simulation-clock"><strong>{formatDate(state.today)}</strong><span className={'pill ' + (simulation.running ? 'blue' : 'muted')}>{simulation.running ? 'פועל · יום כל '+(simulation.team?.speed??2500)/1000+' שניות' : 'מושהה'}</span></div>
           <p>{state.customers.length} לקוחות · {state.invoices.length} חשבוניות · {state.receipts.length} תקבולים מאומתים</p>
           <div className="inline-actions">
             <button className="button primary" disabled={pending} onClick={() => act(pause)}>{simulation.running ? 'השהיית שעון' : 'הפעלת שעון'}</button>
