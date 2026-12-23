@@ -41,3 +41,15 @@ it('takes one customer out of automation and records their payment only after ve
  expect(invoiceView(inv,next).balance).toEqual(invoiceView(inv,s).balance)
  expect(approvals(next).find(a=>a.caseId===id)?.amount).toBe(inv.amount/2)
 })
+import {dispatch} from '../src/cloudCommand'
+it('server dispatcher rejects client state, roles, stale requests and unbounded time',()=>{
+ const start=dispatch(undefined,'admin',{kind:'start'})
+ expect(()=>dispatch(start,'admin',{kind:'advance',days:500})).toThrow()
+ const next=dispatch(start,'collector',{kind:'advance',days:7})
+ const req=approvals(next).find(a=>a.kind==='bank'&&!a.blocked)!
+ const cmd={kind:'decide',id:req.id,fingerprint:req.fingerprint,role:'admin',command:{action:'approve',note:'matched transfer',proposal:''}} as const
+ expect(()=>dispatch(next,'collector',cmd)).toThrow()
+ const paid=dispatch(next,'finance',cmd)
+ expect(()=>dispatch(paid,'finance',cmd)).toThrow()
+ expect(()=>dispatch(next,'admin',{kind:'start'})).toThrow()
+})

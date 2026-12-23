@@ -1,3 +1,4 @@
+import {CloudLab} from './CloudLab'
 import { useState } from 'react'
 import { Clock, Download, FileUp, FlaskConical, RotateCcw } from './SignalIcon'
 import { defaultFixture, profiles, simulationEventLabels, simulationScenarios, validateFixture, type Profile } from './simulation'
@@ -100,6 +101,7 @@ export function SimulationPage({ state, pending, resume, load, pause, advance, o
         </> : <Empty>אין הרצה פעילה.</Empty>}
       </section>
     </div>
+    <CloudLab/>
     {simulation && <section className="card work-card">
       <SectionTitle title="יומן אירועים" subtitle={events.length + ' אירועים שנקלטו · ' + simulation.queued.length + ' אירועים חיצוניים בתור'} />
       {events.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>תאריך</th><th>אירוע</th><th>סכום</th><th>תיק</th></tr></thead>

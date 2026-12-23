@@ -63,7 +63,7 @@ function ApprovalReview({ state, item, role, pending, decide, openCase }: {
 }
 
 export function ApprovalCenter({ state, role, setRole, pending, decide, openCase }: {
-  state: State; role: Role; setRole: (role: Role) => void; pending: boolean;
+  state: State; role: Role; setRole?: (role: Role) => void; pending: boolean;
   decide: (item: Approval, command: ApprovalCommand) => Promise<void>; openCase: (id: string) => void;
 }) {
   const requests = approvals(state)
@@ -78,9 +78,9 @@ export function ApprovalCenter({ state, role, setRole, pending, decide, openCase
   const customerName = state.customers.find(customer => customer.id === state.workflow?.cases[followupCase ?? '']?.customerId)?.name
   return <>
     <Header title="מרכז אישורים" subtitle="בדיקת ראיות, שינוי תנאי תשלום ואימות תקבולים.">
-      <label className="enterprise-role">תפקיד מקומי<select value={role} onChange={event => setRole(event.target.value as Role)}>
+      {setRole?<label className="enterprise-role">תפקיד מקומי<select value={role} onChange={event => setRole(event.target.value as Role)}>
         {Object.entries(roleLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
+      </select></label>:<strong>{roleLabels[role]}</strong>}
     </Header>
     {rejected && <section className="card detail-card" aria-label="תוצאת דחיית התאמת הבנק">
       <SectionTitle title="התאמת הבנק נדחתה" subtitle={customerName} />
