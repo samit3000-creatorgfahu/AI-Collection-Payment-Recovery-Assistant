@@ -1,4 +1,8 @@
+import type { CustomerMemory } from './feedback'
+import type { ApprovalRecord } from './approval'
+import type { Simulation } from './simulation'
 import type { Workflow } from './automationTypes'
+import type { CollectionPolicy } from './collectionPolicy'
 
 export const owners = ['צוות גבייה', 'כספים', 'מנהל הלקוח', 'הצלחת לקוח', 'תפעול'] as const
 export type Owner = typeof owners[number]
@@ -11,12 +15,12 @@ export type Customer = {
   payer: string; contact: string; relationship: boolean;
   source: Provenance; evidence: string; evidenceSource: string; evidenceDate: string
   alternateContact?: string; personalOnly?: boolean
-  accountOwner?: string; ownerInactive?: boolean; backupOwner?: string
+  industry?: string; accountOwner?: string; ownerInactive?: boolean; backupOwner?: string
 }
 export type Contract = {
   id: string; customerId: string; value: number; renewal: string;
   billingName: string; expected: number; expectedOn: string
-  purchaseOrder?: string
+  purchaseOrder?: string; terms?: number
 }
 export type Invoice = {
   id: string; contractId: string; issued: string; due: string; amount: number;
@@ -46,8 +50,10 @@ export type Decision = {
 export type CaseRecord = { recommendation: Recommendation; decision: Decision }
 export type PlannedUse = { id: string; label: string; date: string; amount: number }
 export type CashPlan = { opening: number; uses: PlannedUse[] }
+export type ForecastSnapshot = { date: string; estimatedByDay: Record<string, number> }
 export type State = {
+  simulation?: Simulation; approvalHistory?: ApprovalRecord[]; operationalMemory?: Record<string, CustomerMemory>;
   version: 1; today: string; scenario: string; auto: boolean;
   customers: Customer[]; contracts: Contract[]; invoices: Invoice[]; receipts: Receipt[];
-  events: CaseEvent[]; decisions: Record<string, CaseRecord>; workflow?: Workflow; cashPlan?: CashPlan
+  events: CaseEvent[]; decisions: Record<string, CaseRecord>; workflow?: Workflow; cashPlan?: CashPlan; collectionPolicy?: CollectionPolicy; forecastSnapshots?: ForecastSnapshot[]
 }

@@ -1,10 +1,13 @@
-import { ArrowLeft, Bot, Check, CircleAlert, Download, FileText, Inbox, Landmark, Mail as MailIcon, Plus } from 'lucide-react'
+import { CaseWorkflow } from './CaseWorkflow'
+import { resolvePermission, taskDeadline } from './agent'
+import { canAct, collectionPolicy, type Role } from './collectionPolicy'
+import { ArrowLeft, Bot, Check, CircleAlert, Download, FileText, Inbox, Landmark, Mail as MailIcon, PaymentPromise, Plus } from './SignalIcon'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Allocation, Attachment, BankEntry, CaseDocument, CaseStatus, CollectionCase } from './automationTypes'
 import { caseLabels } from './automationTypes'
 import { demoPayment, paymentProofsForCase, proofsForBank } from './automation'
 import type { State } from './types'
-import { Breadcrumb, CardLink, Empty, formatDate, Header, Money, money, SectionTitle } from './ui'
+import { CardLink, Empty, formatDate, Money, money, SectionTitle } from './ui'
 
 const activityTitle = (label: string) => label === 'חסם שירות' ? 'תקלה בשירות שעליה דיווח הלקוח' : label
 
@@ -100,7 +103,7 @@ function download(doc: CaseDocument, state: State) {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 
-function DocButton({ doc, state }: { doc: CaseDocument; state: State }) {
+export function DocButton({ doc, state }: { doc: CaseDocument; state: State }) {
   return <button className="link document-link" onClick={() => download(doc, state)}><Download size={15} />{doc.title}</button>
 }
 
@@ -129,8 +132,9 @@ function PaymentDetails({ state, item }: { state: State; item: CollectionCase })
   </section>
 }
 
-export function CollectionDetail({ state, item, back, openCustomer, reply, addBank, selectBank, resolve, simulate }: {
-  state: State; item: CollectionCase; back: () => void; openCustomer: () => void; reply: () => void; addBank: () => void;
+export function CollectionDetail({ state, item, openCustomer, reply, compose, addBank, selectBank, resolve, simulate, role }: {
+  role: Role;
+  state: State; item: CollectionCase; openCustomer: () => void; reply: () => void; compose: () => void; addBank: () => void;
   selectBank: (id: string) => void; resolve: (taskId: string, result: string, accepted: boolean) => Promise<void>;
   simulate: (kind: 'bounce' | 'support') => Promise<void>
 }) {
@@ -139,10 +143,20 @@ export function CollectionDetail({ state, item, back, openCustomer, reply, addBa
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const task = item.task
+  const observation = item.observations?.at(-1)
   const finance = state.workflow?.finance[item.invoiceId]
-  const customer = state.customers.find(row => row.id === item.customerId)
+  const permitted = task && canAct(role, resolvePermission(task, finance?.balance ?? 0, collectionPolicy(state).materialApprovalAmount), task)
+  const openBlocker = item.issues.findLast(issue => !issue.resolved && issue.kind !== 'silence')
+  const lastAction = item.steps.findLast(step => step.actor === 'מערכת')
+  const latestMail = item.mails.at(-1)
+  const reason = task?.reason || (openBlocker && activityTitle(openBlocker.title)) ||
+    (item.status === 'complete' ? 'הטיפול הסתיים' :
+      item.status === 'bank' ? 'נדרשת בדיקה של פרטי ההעברה מול הבנק' :
+      latestMail?.direction === 'out' && latestMail.result === 'sent'
+        ? latestMail.strategy?.kind === 'clarify' ? 'שתי תזכורות נותרו ללא מענה וללא תקבול מאומת' : 'טרם התקבלה תשובה לפנייה האחרונה'
+        : lastAction?.title || item.next)
   const currentIssue = item.issues.find(issue => issue.id === selected)
-  const mails = selected ? item.mails.filter(mail => mail.issueId === selected) : item.mails
+  const mails = selected ? item.mails.filter(mail => mail.issueId === selected || mail.issueIds?.includes(selected)) : item.mails
   const attached = new Set(mails.flatMap(mail => mail.documents))
   const documents = Object.values(state.workflow?.documents ?? {}).filter(doc => doc.caseIds.includes(item.id) && (!selected || attached.has(doc.id)))
   const steps = selected ? item.steps.filter(step => step.issueId === selected) : item.steps
@@ -155,14 +169,23 @@ export function CollectionDetail({ state, item, back, openCustomer, reply, addBa
   }
 
   return <>
-    <Breadcrumb label="לתור אירועי הגבייה" onClick={back} />
-    <Header title={customer?.name || item.customerId} subtitle={'אירוע גבייה · ' + caseReference(item)}>
+    <section className="card detail-card"><SectionTitle title={'אירוע גבייה · ' + caseReference(item)} />
+      <div className="inline-actions">
       <button className="button secondary" onClick={openCustomer}>לפרטי הלקוח</button>
+      {item.status !== 'complete' && item.invoiceId && canAct(role, 'outreach') &&
+        <button className="button secondary" onClick={compose}><MailIcon size={16} />ניסוח מייל ללקוח</button>}
       <button className="button primary" disabled={!item.invoiceId} onClick={reply}><Inbox size={17} />הזנת תשובת לקוח</button>
-    </Header>
+      </div>
+    </section>
     <div className="case-summary card automation-summary"><div><small>מצב הטיפול</small><CaseBadge status={item.status} /></div>
       <div><small>יתרה לפי מערכת הכספים</small>{finance ? <Money value={finance.balance} /> : <strong>—</strong>}</div>
-      <div><small>צעד הבא</small><strong>{item.next}</strong></div><div><small>מועד מעקב</small><strong>{formatDate(item.nextAt)}</strong></div></div>
+      <div><small>צעד הבא</small><strong>{item.next}</strong></div>
+      <div><small>מועד מעקב</small><strong>{formatDate(task ? taskDeadline(item) : item.nextAt)}</strong></div>
+      <div><small>הסיבה למצב הנוכחי</small><span>{reason}</span></div>
+      <div><small>פעולת המערכת האחרונה</small><span>{lastAction ? activityTitle(lastAction.title) : 'טרם תועדה פעולה'}</span></div>
+      <div><small>נדרשת מעורבות צוות</small><strong>{task?.owner || (item.status === 'bank' ? 'כספים' : 'הטיפול ממשיך במערכת')}</strong></div>
+    </div>
+    <CaseWorkflow item={item} />
     <section className="card detail-card issue-panel"><SectionTitle title="בעיות ומה נעשה בכל אחת" subtitle="בחר בעיה כדי לראות את הפעולות והמיילים המקושרים אליה" />
       {item.issues.length ? <><div className="tabs issue-tabs"><button aria-pressed={!selected} onClick={() => selectIssue('')}>כל הטיפול</button>
         {item.issues.map(issue => <button key={issue.id} aria-pressed={selected === issue.id} onClick={() => selectIssue(issue.id)}>
@@ -175,19 +198,40 @@ export function CollectionDetail({ state, item, back, openCustomer, reply, addBa
       <span className="kpi-icon orange">{item.status === 'bank' ? <Landmark size={18} /> : <CircleAlert size={18} />}</span></SectionTitle>
       <dl className="task-grid"><div><dt>הבעיה</dt><dd>{activityTitle(item.issues.find(issue => issue.id === task.issueId)?.title ?? '—')}</dd></div>
         <div><dt>מה כבר נוסה</dt><dd>{item.issues.find(issue => issue.id === task.issueId)?.tried}</dd></div>
-        <div><dt>למה נעצר</dt><dd>{task.reason}</dd></div><div><dt>מה נדרש</dt><dd>{task.request}</dd></div></dl>
+        <div><dt>מועד טיפול</dt><dd>{formatDate(taskDeadline(item))}</dd></div><div><dt>למה נעצר</dt><dd>{task.reason}</dd></div><div><dt>מה נדרש</dt><dd>{task.request}</dd></div></dl>
       {task.transfers?.length ? <div className="inline-actions">{task.transfers.map(id => <button key={id} className="button primary" onClick={() => selectBank(id)}>
         <Landmark size={16} />פתיחת תנועה <bdi>{state.workflow?.bank.find(bank => bank.id === id)?.reference}</bdi></button>)}</div> :
         task.kind === 'payment' ? <button className="button primary" onClick={reply}>צירוף אסמכתה מהמשלם</button> :
         (['contact', 'delivery', 'missing'].includes(task.kind) || (['personal', 'silence'].includes(task.kind) && task.owner === 'תפעול')) ? <button className="button primary" onClick={openCustomer}>לפרטי הלקוח ולרשומות</button> :
           <form onSubmit={event => { event.preventDefault(); void run(() => resolve(task.id, result, true)) }}>
-            <label className="field"><span>תוצאת הפעולה</span><input required value={result} onChange={event => setResult(event.target.value)} /></label>
-            <div className="inline-actions"><button className="button primary" disabled={busy || !result.trim()}>{task.kind === 'deferral' ? 'אישור הדחייה' : 'שמירה והמשך אוטומטי'}</button>
-              {task.kind === 'deferral' && <button className="button secondary" type="button" disabled={busy || !result.trim()} onClick={() => void run(() => resolve(task.id, result, false))}>דחיית הבקשה</button>}</div>
+            <label className="field"><span>{task.kind === 'plan' ? 'מועדים וסכומים לפריסה, שורה לכל תשלום' : 'תוצאת הפעולה'}</span>
+              {task.kind === 'plan' ? <textarea required dir="ltr" rows={3} value={result} onChange={event => setResult(event.target.value)} placeholder="2027-01-10 2500" /> :
+                <input required value={result} onChange={event => setResult(event.target.value)} />}</label>
+            {!permitted && <p className="form-note">נדרש תפקיד מורשה להשלמת המשימה.</p>}
+            <div className="inline-actions"><button className="button primary" disabled={!permitted || busy || !result.trim()}>
+              {task.kind === 'plan' ? 'אישור פריסת תשלומים' : task.kind === 'deferral' ? 'אישור הדחייה' : 'שמירה והמשך אוטומטי'}</button>
+              {['deferral', 'plan'].includes(task.kind) && <button className="button secondary" type="button" disabled={!permitted || busy || (task.kind !== 'plan' && !result.trim())}
+                onClick={() => void run(() => resolve(task.id, result || 'בקשת פריסת התשלומים נדחתה', false))}>דחיית הבקשה</button>}</div>
           </form>}
     </section>}
+    {observation && <details className="card detail-card operations-settings"><summary>ראיות והחלטת הסיווג האחרונה</summary>
+      <p>{observation.source === 'model' ? 'מודל מקומי' : observation.source === 'fallback' ? 'כללים עסקיים לאחר כשל במודל' : 'כללים עסקיים'}
+        {observation.confidence !== undefined ? ` · ביטחון המודל ${Math.round(observation.confidence * 100)}%` : ''}</p>
+      {observation.rationale && <p dir="auto">{observation.rationale}</p>}
+      <ul className="evidence-list">{observation.evidence.map((quote, index) => <li key={index} dir="auto">{quote}</li>)}</ul>
+      <small><bdi>{observation.messageId}</bdi></small>
+    </details>}
+    {!!item.decisions?.length && <details className="card detail-card operations-settings">
+      <summary>החלטות מתועדות בתיק</summary><div className="line-list">{[...item.decisions].reverse().map(decision => <div key={decision.id}>
+        <div><strong>{decision.next}</strong><small>{formatDate(decision.date)} · {decision.owner || 'כללים עסקיים'}</small>
+          <small dir="auto">{decision.evidence.join(' · ')}</small></div><Money value={decision.amount} />
+      </div>)}</div>
+    </details>}
+    {item.paymentPlan && <section className="card detail-card"><SectionTitle title="פריסת תשלומים מאושרת"><PaymentPromise size={18} className="section-icon" /></SectionTitle>
+      <div className="line-list">{item.paymentPlan.payments.map(part => <div key={part.date}><strong>{formatDate(part.date)}</strong><Money value={part.amount} /></div>)}</div>
+    </section>}
     <PaymentDetails state={state} item={item} />
-    <div className="case-columns automation-detail"><section className="card detail-card"><SectionTitle title="התכתבות עם הלקוח" subtitle="מיילים נכנסים, פניות שיצאו וניסיונות מסירה"><MailIcon className="section-icon" size={20} /></SectionTitle>
+    <div className="case-columns automation-detail"><section id="case-correspondence" className="card detail-card"><SectionTitle title="התכתבות עם הלקוח" subtitle="מיילים נכנסים, פניות שיצאו וניסיונות מסירה"><MailIcon className="section-icon" size={20} /></SectionTitle>
       <div className={'reply-summary callout ' + (!replyMail ? 'warm' : '')}>
         <div><strong>{replyMail ? 'תשובת הלקוח האחרונה' : 'לא התקבלה תשובה'}</strong>
           {replyMail ? <p dir="auto">{replyMail.body}</p> : <p>{lastOut ? 'נשלחה הודעה וממתינים לתגובת הלקוח.' : 'טרם נרשמה תשובת לקוח לטיפול המוצג.'}</p>}
@@ -204,7 +248,7 @@ export function CollectionDetail({ state, item, back, openCustomer, reply, addBa
     </section><section className="card detail-card"><SectionTitle title="מה המערכת עשתה" subtitle="החלטות, ביצוע ותוצאות לפי סדר ההתרחשות"><Bot className="section-icon" size={21} /></SectionTitle>
       {!steps.length && <Empty>אין פעולות לתצוגה.</Empty>}
       <div className="timeline automation-timeline">{[...steps].reverse().map(step => <article key={step.id}>
-        <span className="timeline-dot" /><div><small>{formatDate(step.date)} · {step.actor}</small>
+        <span className="timeline-dot" /><div><small>{formatDate(step.date)} · {step.authorizedBy || step.actor}</small>
           <strong>{activityTitle(step.title)}</strong><p dir="auto">{step.detail}</p></div></article>)}</div>
       </section></div>
     <section className="card detail-card"><SectionTitle title="מסמכים שנשמרו" subtitle="מסמכי חיוב, אסמכתאות מהלקוח וקבלות"><FileText className="section-icon" size={20} /></SectionTitle>
@@ -326,7 +370,7 @@ export function BankDesk({ state, add, open }: { state: State; add: () => void; 
     <button className="button secondary" onClick={add}><Plus size={16} />תנועת בנק</button></SectionTitle>
     {!banks.length && <Empty>טרם נקלטו תנועות בנק בתרחיש.</Empty>}
     <div className="line-list">{banks.map(bank => <div key={bank.id}><Landmark size={18} /><div><strong><bdi>{bank.reference}</bdi> · <bdi>{bank.amount.toLocaleString('en-US')} {bank.currency}</bdi></strong>
-      <small>{bank.status === 'seen' ? proofsForBank(state, bank).length ? 'ממתינה לאימות' : 'ממתינה לאסמכתה מהמשלם' : bank.status === 'verified' ? 'אומתה' : 'נדחתה'}</small></div>
+      <small>{bank.status === 'seen' ? !bank.allocations.length ? 'ממתינה לשיוך' : proofsForBank(state, bank).length ? 'ממתינה לאימות' : 'ממתינה לאסמכתה מהמשלם' : bank.status === 'verified' ? 'אומתה' : 'נדחתה'}</small></div>
       <button className="link" onClick={() => open(bank.id)}>פרטי תנועה</button></div>)}</div>
   </section>
 }

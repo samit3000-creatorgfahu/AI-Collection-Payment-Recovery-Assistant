@@ -1,0 +1,34 @@
+# Workflow policy and scenario matrix
+
+The day clock is the workspace date. On load and after an event, the app observes the record, classifies the evidence, selects the permitted transition, runs the finance and communications gates, executes locally, records the result and schedules reassessment. A repeat processing pass uses the same item, message, receipt and action identities. A case pause holds routine outbound processing. Independently verified receipts can still update cash. The workspace-wide pause also postpones automatic receipt delivery until the agent is resumed.
+
+| Scenario | Trigger and evidence | Decision and action | Approval, follow-up and exit |
+| --- | --- | --- | --- |
+| Approaching due | Open balance, scheduled due date, high-risk account, permitted early window | Send a personalized notice with the valid invoice and due date | Routine; review after policy interval or inbound response |
+| No response | Due invoice with prior correspondence and no actionable reply | Follow up only at the configured interval, then route to account owner after the limit | Recipient and account-level deduplication; leave on reply, human resolution or verified payment |
+| Invoice or PO copy | Authorized sender requests a document, approved ledger and PO reference | Provide invoice copy where valid; return approved PO reference, otherwise request it | No document release during a disputed multi-intent reply; resume according to cadence |
+| Future payment promise | Explicit customer date, optional stated amount, invoice match | Record a non-binding commitment, acknowledge, suppress routine reminders and schedule review | No finance approval needed for an observed promise; compare with verified payments |
+| Broken promise | Due commitment, unpaid portion, no protective blocker | Record missed commitment and prioritize tailored follow-up | On response or independent payment; a fresh promise is a new observation |
+| Already paid | Claim from approved sender | Hold routine reminders, save the claim, find bank evidence | Finance controls verification; no cash posted from customer text |
+| Missing/incorrect evidence | No valid attachment or mismatch of transfer references | Request reference and document; escalate after bounded attempts | Keep outstanding balance open until evidence and bank records align or Finance rejects the match |
+| Full or partial payment | Reconciled bank movement, approved allocation and usable evidence | Record approved receipt, allocate in cents, generate local receipt, adjust open balance | Finance confirms; full payment closes after delivery, partial payment resumes collection |
+| Unmatched bank movement | Simulated bank item without sufficient allocation/evidence | Keep separate from confirmed cash, expose proposed matches and evidence | Finance approves allocation or rejects the match; reason is recorded |
+| Billing or contract discrepancy | Amount, entity or invoice record conflicts with approved terms | Hold routine chasing; request or document correction | Finance must establish the authoritative correction; resume on validated record |
+| Service dispute | Customer reports a service problem | Pause routine reminders, save evidence, notify customer and assign Customer Success | Assigned team records resolution; customer is updated and monitoring resumes |
+| Payment difficulty | Customer requests installments or concessions | Preserve current balance and original terms while Finance reviews | Approved plan needs dated amounts summing to open balance, manager approval at policy threshold; review each missed installment |
+| Refusal to pay | Customer explicitly refuses payment | Hold routine reminders and route the reason to the account owner | Owner documents an outcome; resume according to policy; no automatic legal or account actions |
+| Unavailable contact | Rejected address or no approved contact | Try approved alternate when relevant; assign Operations when exhausted | No model-supplied recipient; resume from verified contact records |
+| Several overdue invoices | Approved same-customer records with due actions and matching billing entity | Group eligible existing invoices and suppress another routine account contact on the same date | Exclude blocked items, group up to four peers, retain individual cases and invoice balances |
+| Behavior deterioration | At least four paid invoices with known due dates | Compare most recent two delays to prior two and link the source invoices | Management reviews root cause; observed trend does not automatically change commercial terms |
+| Department blocker | Existing open task, owner and supporting evidence | Show case, amount, deadline and auditable reassignment or escalation | Role and finance boundaries apply; issue closes through the existing resolution transition |
+| Resolved dispute | Approved correction or explicit support closure | Record the resolution, notify when permitted, schedule next check | Open balance returns to collection; verified full payment follows receipt/closure rules |
+
+## Indicator definitions and limits
+
+- Monetary values use USD. Open and aged exposure is the outstanding invoice balance after credits and verified, allocated payments. Receipts are net of recorded refunds. Reported payments, unmatched transfers and future estimates are separate.
+- Promise fulfillment uses verified net allocations through the promised date, relative to the balance already paid when the promise was recorded. A follow-up request or a date change is not a verified receipt.
+- Disputed exposure counts each currently disputed invoice once. Individual root-cause rows can overlap. Resolution time uses elapsed days between issue opening and the recorded close event.
+- Operational counts include activity recorded in the selected interval. A case counts as closed without employee intervention only if the finance closure is in that period and the case has no recorded employee action.
+- Forecast comparison uses the latest earlier workspace-day snapshot in the selected range, forecasts dated after that snapshot, and verified receipts on the same dates. It becomes available after the simulated date advances. DSO and CEI remain unavailable unless historical sales/receivables inputs become available.
+- Permissions are simulated roles in a single local browser workspace. Material concessions can be approved by the simulated manager or administrator at the configured threshold. Write-offs, credits, legal escalation and suspension have no autonomous execution path.
+- Model confidence is the provider's reported certainty for a classification, not a probability of collection. Model fields and verbatim evidence are validated. A model can't submit money operations, choose a recipient, or acknowledge cash. The fixed assistant query interpreter and the local model classifier are distinct components.

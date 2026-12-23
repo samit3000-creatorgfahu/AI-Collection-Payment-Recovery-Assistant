@@ -1,4 +1,4 @@
-import { FileUp, Landmark, Plus, UserRoundPlus } from 'lucide-react'
+import { FileUp, Landmark, Plus, UserRoundPlus } from './SignalIcon'
 import { useState, type FormEvent } from 'react'
 import type { InvoiceIntake } from './intake'
 import type { Customer, State } from './types'

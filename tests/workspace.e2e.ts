@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'ניווט ראשי' })
+import { navigate, primaryNavigation as nav } from './navigate'
 const dialog = (page: Page) => page.getByRole('dialog')
 async function openScenario(page: Page, title: string) {
-  await nav(page).getByRole('button', { name: 'נתונים ותרחישים' }).click()
+  await navigate(page, 'נתונים ותרחישים')
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await dialog(page).getByRole('button', { name: 'אישור וטעינה' }).click()
 }
@@ -31,13 +31,13 @@ async function verify(page: Page, reference: string, accept = true) {
   await expect(dialog(page)).toHaveCount(0)
 }
 async function tick(page: Page, date: string) {
-  await nav(page).getByRole('button', { name: 'נתונים ותרחישים' }).click()
+  await navigate(page, 'נתונים ותרחישים')
   await page.getByLabel('תאריך להמשך').fill(date)
   await page.getByRole('button', { name: 'הרצת בדיקה' }).click()
   await expect(page.getByText('מנוע הגבייה עיבד את הפעולות המתוזמנות')).toBeVisible()
 }
 async function openCase(page: Page, invoice: string, all = true) {
-  await nav(page).getByRole('button', { name: 'אירועי גבייה' }).click()
+  await navigate(page, 'אירועי גבייה')
   if (all) await page.getByRole('button', { name: 'כל אירועי הגבייה', exact: true }).click()
   await page.getByRole('button', { name: 'פתיחת אירוע ' + invoice }).click()
   await expect(page.getByText('אירוע גבייה · חשבונית ' + invoice, { exact: true })).toBeVisible()
@@ -45,7 +45,7 @@ async function openCase(page: Page, invoice: string, all = true) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'סקירת גבייה' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'מרכז עבודה' })).toBeVisible()
 })
 
 test('overview opens a running case, with a real simulated outbox and no-response indicator', async ({ page }) => {
@@ -53,7 +53,7 @@ test('overview opens a running case, with a real simulated outbox and no-respons
   await expect(activityLink).toContainText('חשבונית INV-2404')
   await activityLink.click()
   await expect(page.getByRole('heading', { name: 'Meridian Tech', exact: true })).toBeVisible()
-  await nav(page).getByRole('button', { name: 'סקירת גבייה' }).click()
+  await navigate(page, 'סקירת גבייה')
   await page.getByRole('button', { name: /ממתין ללקוח/ }).click()
   await page.getByRole('button', { name: 'פתיחת אירוע INV-2401' }).click()
   await expect(page.getByRole('heading', { name: 'Northstar Systems', exact: true })).toBeVisible()
@@ -77,7 +77,7 @@ test('proves receipt gating end-to-end, saves attachment and downloads receipt a
   await verify(page, 'WIRE-001')
   await expect(page.locator('.automation-summary')).toContainText('הושלם')
   await expect(page.locator('.automation-summary')).toContainText('$0')
-  await expect(page.getByText('קבלת הכסף אומתה בבנק', { exact: true })).toBeVisible()
+  await expect(page.locator('.automation-timeline').getByText('קבלת הכסף אומתה בבנק', { exact: true })).toBeVisible()
   await expect(page.getByText('הקבלה נשלחה', { exact: true })).toBeVisible()
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'קבלה · WIRE-001' }).last().click()])
   expect(download.suggestedFilename()).toBe('WIRE-001.html')
@@ -86,11 +86,11 @@ test('proves receipt gating end-to-end, saves attachment and downloads receipt a
   await expect(page.locator('.mail-thread').getByText('קבלה · WIRE-001', { exact: true }).first()).toBeVisible()
 })
 
-test('shows one Vicarius logo and requests a file before opening bank approval', async ({ page }) => {
+test('shows one Vicarius wordmark and requests a file before opening bank approval', async ({ page }) => {
   const brand = page.locator('.company-brand')
-  await expect(brand.getByRole('img', { name: 'Vicarius' })).toHaveCount(1)
-  await expect(brand.getByText('Vicarius', { exact: true })).toHaveCount(0)
-  await expect(page.locator('.main-footer')).toContainText('פותח על ידי צוות Voyager')
+  await expect(brand.getByText('Vicarius', { exact: true })).toHaveCount(1)
+  await expect(brand.getByText('AI Collections', { exact: true })).toBeVisible()
+  await expect(page.locator('.main-footer')).toContainText('אב־טיפוס לתפעול גבייה')
   await openScenario(page, 'מפנייה ועד קבלה')
   await expect(page.getByRole('heading', { name: 'פרטי תשלום ואסמכתה' })).toBeVisible()
   await expect(page.locator('.mail-thread').getByText(/AR-840273/)).toBeVisible()
@@ -98,7 +98,7 @@ test('shows one Vicarius logo and requests a file before opening bank approval',
   await addBank(page, 'WIRE-TEXT')
   await expect(page.locator('.automation-summary')).toContainText('ממתין לאסמכתת תשלום מהלקוח')
   await expect(page.getByRole('heading', { name: 'ממתין לאימות בבנק' })).toHaveCount(0)
-  await nav(page).getByRole('button', { name: 'נתונים ותרחישים' }).click()
+  await navigate(page, 'נתונים ותרחישים')
   const movement = page.locator('.line-list > div').filter({ hasText: 'WIRE-TEXT' })
   await movement.getByRole('button', { name: 'פרטי תנועה' }).click()
   await expect(dialog(page).getByRole('button', { name: 'אישור שהכסף התקבל בבנק' })).toBeDisabled()
@@ -150,7 +150,7 @@ test('remains open after a temporary receipt delivery error and closes on retry 
   await addBank(page, 'WIRE-RETRY', undefined, true)
   await verify(page, 'WIRE-RETRY')
   await expect(page.locator('.automation-summary')).toContainText('השלמת מסירת הקבלה')
-  await expect(page.getByText('שליחת הקבלה נכשלה זמנית', { exact: true })).toBeVisible()
+  await expect(page.locator('.automation-timeline').getByText('שליחת הקבלה נכשלה זמנית', { exact: true })).toBeVisible()
   await tick(page, '2026-11-28')
   await openCase(page, 'INV-2401')
   await expect(page.locator('.automation-summary')).toContainText('הושלם')
@@ -175,7 +175,7 @@ test('uses fallback contact on bounce and keeps the failed delivery visible', as
 })
 
 test('keeps CSV import, invoices, and the financial drill-down usable after the upgrade', async ({ page }) => {
-  await nav(page).getByRole('button', { name: 'נתונים ותרחישים' }).click()
+  await navigate(page, 'נתונים ותרחישים')
   const csv = (id: string) => ({ name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(
     'invoice_id,contract_id,issued,due,amount,billing_name\n' + id + ',CT-7,2026-11-01,2026-12-01,2500,Nimbus Digital\n') })
   const input = page.getByLabel('בחירת קובץ CSV')
@@ -185,7 +185,8 @@ test('keeps CSV import, invoices, and the financial drill-down usable after the 
   await page.getByRole('button', { name: 'אישור קליטה' }).click()
   await expect(page.getByText('1 חשבוניות נקלטו')).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: /יתרות פתוחות/, exact: false }).first().click()
+  await navigate(page, 'סקירת מנהלים')
+  await page.getByRole('button', { name: /סך היתרות לתשלום/ }).first().click()
   await page.getByLabel('חיפוש באירועי גבייה').fill('TEST-CSV')
   await expect(page.getByRole('row', { name: /^TEST-CSV/ })).toContainText('ייבוא מקומי')
 })
@@ -194,7 +195,8 @@ test('fits mobile viewport and navigates to the human queue', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await page.getByRole('button', { name: 'פתיחת ניווט' }).click()
-  await nav(page).getByRole('button', { name: 'אירועי גבייה' }).click()
+  await navigate(page, 'סקירת גבייה')
+  await navigate(page, 'אירועי גבייה')
   await expect(page.getByRole('heading', { name: 'אירועי גבייה' })).toBeVisible()
   await expect(page.getByLabel('סינון לפי סטטוס')).toHaveValue('all')
 })
@@ -247,7 +249,7 @@ test('migrates a saved workspace from the previous MVP and isolates its later wr
 })
 
 test('shows source-driven receipts and overdue invoices without manual forecast inputs', async ({ page }) => {
-  await nav(page).getByRole('button', { name: 'תכנון תזרים' }).click()
+  await navigate(page, 'תכנון תזרים')
   await expect(page.getByText('התקבל ואומת בתקופה', { exact: true })).toBeVisible()
   await expect(page.getByText('צפוי להתקבל בתקופה', { exact: true })).toBeVisible()
   await expect(page.getByLabel('תרחיש תקבולים')).toHaveCount(0)
@@ -257,7 +259,7 @@ test('shows source-driven receipts and overdue invoices without manual forecast 
 })
 
 const openChecks = async (page: Page) => {
-  await nav(page).getByRole('button', { name: 'נתונים ותרחישים' }).click()
+  await navigate(page, 'נתונים ותרחישים')
   await page.getByRole('button', { name: 'סביבת בדיקה', exact: true }).click()
 }
 
@@ -279,13 +281,13 @@ test('supports manual test invoices only inside the separate testing workspace',
   await recordInvoice(page, 'INV-INPUT-01', 'Intake Systems', '2100')
   await expect(page.locator('.mail-thread').getByText('collections@input.example', { exact: true })).toBeVisible()
   await page.locator('.top-actions').getByRole('button', { name: 'חזרה לנתוני העבודה' }).click()
-  await nav(page).getByRole('button', { name: 'אירועי גבייה' }).click()
+  await navigate(page, 'אירועי גבייה')
   await expect(page.getByRole('button', { name: 'פתיחת אירוע INV-INPUT-01' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'פתיחת אירוע INV-2401' })).toBeVisible()
 })
 
 test('opens management overview and drills into completed collection history with customer tier', async ({ page }) => {
-  await nav(page).getByRole('button', { name: 'סקירת מנהלים' }).click()
+  await navigate(page, 'סקירת מנהלים')
   await expect(page.getByRole('heading', { name: 'מה דורש תשומת לב' })).toBeVisible()
   await page.getByRole('button', { name: 'לפירוט חידושים' }).click()
   await expect(page.getByRole('columnheader', { name: 'זמן עד החידוש' })).toBeVisible()
@@ -293,8 +295,8 @@ test('opens management overview and drills into completed collection history wit
   await expect(page.getByRole('heading', { name: 'סביבת בדיקה' })).toBeVisible()
   await expect(page.getByRole('row').filter({ hasText: 'גבייה הושלמה' })).toContainText('Cedar Security')
   await expect(page.getByRole('row').filter({ hasText: 'ממתין לאימות בנק · תשלום חלקי' })).toContainText('Atlas Cloud')
-  await nav(page).getByRole('button', { name: 'אירועי גבייה' }).click()
-  await expect(page.locator('.tabs button').first()).toHaveText('כל אירועי הגבייה')
+  await navigate(page, 'אירועי גבייה')
+  await expect(page.getByLabel('תצוגת אירועי גבייה').getByRole('button').first()).toHaveText('כל אירועי הגבייה')
   await page.getByRole('button', { name: 'היסטוריית אירועים' }).click()
   await expect(page.getByRole('columnheader', { name: 'דרגת לקוח (Tier)' })).toBeVisible()
   const completed = page.getByRole('row').filter({ hasText: 'Cedar Security' })
@@ -307,7 +309,7 @@ test('opens management overview and drills into completed collection history wit
 test('insights use current records and update quantified charts when region changes', async ({ page }) => {
   await openChecks(page)
   await recordInvoice(page, 'INV-INSIGHT-01', 'Insights Customer Ltd', '90000')
-  await nav(page).getByRole('button', { name: 'ניתוח ותובנות' }).click()
+  await navigate(page, 'ניתוח ותובנות')
   await expect(page.getByRole('heading', { name: 'ניתוח ותובנות' })).toBeVisible()
   await expect(page.locator('.insight-headlines').getByRole('button', { name: 'Insights Customer Ltd', exact: true })).toBeVisible()
   const table = page.getByRole('table', { name: 'חשבוניות לניתוח' })
@@ -320,7 +322,7 @@ test('insights use current records and update quantified charts when region chan
 
 test('actionable recommendations and chart selections open the exact invoice group', async ({ page }) => {
   await openChecks(page)
-  await nav(page).getByRole('button', { name: 'ניתוח ותובנות' }).click()
+  await navigate(page, 'ניתוח ותובנות')
   const bankRecommendation = page.locator('.insight-recommendations li').filter({ hasText: 'לאמת תנועות בנק' })
   await bankRecommendation.getByRole('button').click()
   const table = page.getByRole('table', { name: 'חשבוניות לניתוח' })
@@ -352,4 +354,104 @@ test('switches yearly, quarterly and monthly forecasts and drills into scheduled
   await expect(page.getByRole('table', { name: 'תנועות לפי יום' })).toContainText('$48,500')
   await page.getByRole('button', { name: 'Northstar Systems', exact: true }).first().click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'חשבונית PLAN-2027-01' })).toBeVisible()
+})
+
+test('works through the operations queue, routes a task, and preserves it after reload', async ({ page }) => {
+  await navigate(page, 'מרכז תפעול')
+  await page.getByRole('button', { name: 'המשימות לצוות' }).click()
+  const row = page.getByRole('row').filter({ hasText: 'Meridian Tech' })
+  await row.getByRole('button', { name: 'שיוך או הסלמה' }).click()
+  await page.getByLabel('איש צוות').fill('אחראי שירות תרגול')
+  await page.getByLabel('מועד טיפול').fill('2026-11-30')
+  await page.getByLabel('סימון כהסלמה').check()
+  await page.getByRole('button', { name: 'שמירת אחריות' }).click()
+  await expect(row).toContainText('אחראי שירות תרגול')
+  await page.reload()
+  await navigate(page, 'מרכז תפעול')
+  await page.getByRole('button', { name: 'המשימות לצוות' }).click()
+  await expect(row).toContainText('הוסלמה')
+})
+
+test('requires permission and confirmation for assistant actions and records the result', async ({ page }) => {
+  await navigate(page, 'מרכז תפעול')
+  await page.getByRole('button', { name: 'עוזר גבייה' }).click()
+  await page.getByLabel('תפקיד בסימולציה').selectOption('success')
+  await page.getByLabel('שאלה או בקשת פעולה').fill('השהה פניות ל-INV-2401')
+  await page.getByRole('button', { name: 'שליחה לעוזר' }).click()
+  await expect(page.getByText('התפקיד הנבחר אינו מורשה לשנות את מצב הפניות.')).toBeVisible()
+  await page.getByLabel('תפקיד בסימולציה').selectOption('collector')
+  await page.getByLabel('שאלה או בקשת פעולה').fill('השהה פניות ל-INV-2401')
+  await page.getByRole('button', { name: 'שליחה לעוזר' }).click()
+  await page.getByRole('button', { name: 'אישור הפעולה' }).click()
+  await expect(page.getByText('הפעולה נשמרה ביומן התיק.')).toBeVisible()
+  await page.getByRole('button', { name: 'פעילות הסוכן' }).click()
+  await page.getByLabel('מצב הפעילות').selectOption('paused')
+  await expect(page.getByRole('row').filter({ hasText: 'Northstar Systems' })).toContainText('חידוש פניות')
+})
+
+test('uses the optional model classification and accepts only a separately approved payment plan', async ({ page }) => {
+  await openChecks(page)
+  await navigate(page, 'מרכז תפעול')
+  await page.getByLabel('ניתוח תשובות באמצעות מודל מקומי').check()
+  await page.route('**/api/collections-model', route => route.fulfill({ json: { intents: [
+    { kind: 'plan', excerpt: 'need a staged arrangement', date: '', amount: '', invoiceReference: '' },
+  ], confidence: 0.9, tone: 'relationship', rationale: 'A staged arrangement was requested.' } }))
+  await openCase(page, 'INV-2401')
+  await reply(page, 'We need a staged arrangement.')
+  await expect(page.getByRole('heading', { name: 'מה הצוות צריך לעשות' })).toBeVisible()
+  await page.getByText('ראיות והחלטת הסיווג האחרונה').click()
+  await expect(page.getByText('מודל מקומי · ביטחון המודל 90%')).toBeVisible()
+  await page.getByLabel('מועדים וסכומים לפריסה, שורה לכל תשלום').fill('2026-12-01 20000\n2026-12-05 28500')
+  await page.getByRole('button', { name: 'אישור פריסת תשלומים' }).click()
+  await expect(page.getByRole('heading', { name: 'פריסת תשלומים מאושרת' })).toBeVisible()
+  await expect(page.locator('.automation-summary')).toContainText('$48,500')
+})
+
+test('manager aging drills down and unavailable indicators remain explicit', async ({ page }) => {
+  await navigate(page, 'סקירת מנהלים')
+  await expect(page.getByText('אין די מידע על מכירות ויתרות פתיחה לתקופה')).toBeVisible()
+  await page.getByRole('button', { name: '1–30 ימים', exact: true }).click()
+  await page.getByRole('button', { name: /Northstar Systems · INV-2401/ }).click()
+  await expect(page.getByRole('heading', { name: 'Northstar Systems', exact: true })).toBeVisible()
+})
+
+test('bank approval is unavailable to a collector even with matching evidence', async ({ page }) => {
+  await openChecks(page)
+  await navigate(page, 'מרכז תפעול')
+  await page.getByLabel('תפקיד בסימולציה').selectOption('collector')
+  await openCase(page, 'INV-2403')
+  await page.getByRole('button', { name: /פתיחת תנועה RC-201/ }).click()
+  await expect(dialog(page).getByRole('button', { name: 'אישור שהכסף התקבל בבנק' })).toBeDisabled()
+  await expect(dialog(page).getByRole('button', { name: 'דחיית ההתאמה' })).toBeDisabled()
+  await expect(page.locator('.automation-summary')).toContainText('$40,000')
+})
+
+test('Signal overview keeps the portfolio monitor and updates the customer panel from the selected priority row', async ({ page }) => {
+  const queue = page.locator('.signal-queue')
+  const rows = queue.locator('tbody tr')
+  await expect(rows).toHaveCount(4)
+  const next = rows.nth(1).locator('button.signal-queue-pick')
+  const name = (await next.innerText()).trim()
+  await next.click()
+  await expect(next).toHaveAttribute('aria-pressed', 'true')
+  const customer = page.getByRole('complementary', { name: 'פרטי התיק הנבחר' })
+  await expect(customer.getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'מצב תיקי הגבייה' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'התקדמות תיק הגבייה' })).toHaveCount(0)
+  await customer.getByRole('button', { name: 'פתיחת תיק גבייה' }).click()
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'התקדמות תיק הגבייה' })).toBeVisible()
+})
+
+test('Signal mobile navigation supports escape and keeps the queue action visible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const queue = page.locator('.signal-queue')
+  const widths = await queue.evaluate(table => [table.scrollWidth, table.parentElement!.clientWidth])
+  expect(widths[0]).toBeLessThanOrEqual(widths[1])
+  const menu = page.getByRole('button', { name: 'פתיחת ניווט' })
+  await menu.click()
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu).toBeFocused()
 })

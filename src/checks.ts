@@ -76,3 +76,30 @@ export function sampleWorkspace(): State {
   ] }
   return state
 }
+
+export const extendedChecks = [
+  { invoice: 'QA-2511', name: 'בקשת פריסת תשלומים', evidence: 'המשימה מחכה לאישור כספים. לאחר אישור אפשר לראות את המועדים בתחזית.' },
+  { invoice: 'QA-2512', name: 'סירוב לשלם', evidence: 'התזכורות נעצרות ומנהל הלקוח מקבל משימה עם תשובת הלקוח.' },
+  { invoice: 'QA-2513', name: 'שתי בקשות באותה תשובה', evidence: 'בדקו את המחלוקת ואת דיווח התשלום בתיק. שניהם נשמרים כראיות נפרדות.' },
+  { invoice: 'QA-2514', name: 'הבטחת תשלום חלקית', evidence: 'פתחו את תכנון התזרים כדי לראות את החלק הצפוי ואת היתרה ללא תאריך.' },
+]
+export function addExtendedChecks(prior: State): State {
+  let state = prior
+  const rows = [
+    ['QA-2511', 'Juniper Training', 4000, 'We have cash flow difficulties and request a payment plan.'],
+    ['QA-2512', 'Glade Workspace', 3200, 'We refuse to pay.'],
+    ['QA-2513', 'Cobalt Example', 6100, 'We already paid. Reference: WIRE-2513. There is a service issue.'],
+    ['QA-2514', 'Slope Training', 8700, 'We will pay USD 2100 on ' + shift(prior.today, 7) + '.'],
+  ] as const
+  for (const [id, name, amount, body] of rows) {
+    if (state.invoices.some(invoice => invoice.id === id)) continue
+    const address = 'finance@' + id.toLowerCase() + '.example'
+    state = enterInvoice(state, {
+      customer: { id: 'demo-' + id, name, payer: name, contact: address, tier: 'Tier 2', region: 'אמריקה' },
+      contract: { id: 'contract-' + id },
+      invoice: { id, issued: shift(state.today, -15), due: shift(state.today, -2), amount },
+    })
+    state = receiveMail(state, id, { id: 'demo-mail-' + id, address, body, subject: 'Re: ' + id })
+  }
+  return state
+}

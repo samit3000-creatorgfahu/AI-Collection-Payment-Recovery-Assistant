@@ -28,7 +28,6 @@ button svg { flex-shrink: 0; }
 .shell { min-height: 100vh; }
 .sidebar { position: fixed; inset: 0 0 0 auto; width: 225px; background: var(--nav); color: #f1f5fb; display: flex; flex-direction: column; padding: 25px 15px 17px; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 10px 25px; margin: 0 4px 22px; border-bottom: 1px solid #2a3a51; }
-.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #67dfc2; color: #122c37; box-shadow: 0 3px 10px #001b2855; }
 .brand strong { display: block; font-family: Arial, sans-serif; font-size: 22px; font-weight: 750; letter-spacing: .1px; text-align: right; }
 .brand small { display: block; color: #a8b8cb; margin-top: 3px; font-size: 13px; }
 .side-nav { display: grid; gap: 7px; }
@@ -326,10 +325,6 @@ select:disabled { background-color: #f0f4f7; }
 .activity-case-link small { color: var(--muted); font-size: 12px; font-weight: normal; }
 .activity-list p { overflow-wrap: anywhere; }
 
-.company-brand { display: grid; gap: 9px; padding-inline: 6px; }
-.company-logo { display: block; width: 100%; background: #fff; border-radius: 8px; padding: 3px 8px; }
-.company-logo img { display: block; width: 100%; height: auto; }
-.company-brand small { padding-inline: 3px; }
 .payment-details .line-list > div { min-width: 0; }
 .payment-details .document-link { overflow-wrap: anywhere; }
 
@@ -410,7 +405,6 @@ select:disabled { background-color: #f0f4f7; }
   }
 }
 
-.company-brand small { color: #eef5fb; font-size: clamp(16px, 2.05vw, 21px); font-weight: 750; }
 .activity-list > div { grid-template-columns: 34px minmax(0, min(35%, 200px)) minmax(0, 1fr); }
 .activity-case-link { justify-self: start; text-align: start; }
 .renewal-bands, .manager-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -430,3 +424,21 @@ select:disabled { background-color: #f0f4f7; }
   .forecast-records .table-sub { overflow-wrap: anywhere; }
   .financial-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Collection operations uses the same cards, controls and table styles as the other workspaces. */
+.sidebar { overflow-y: auto; }
+.ops-role { margin: 0; min-width: 138px; }
+.ops-tabs { flex-wrap: wrap; }
+.ops-policy { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.ops-policy .field { margin: 0; min-width: 160px; }
+.ops-policy input[type=number] { max-width: 190px; }
+.operations-settings summary { cursor: pointer; color: var(--ink); font-weight: 750; }
+.operations-settings[open] summary { margin-bottom: 14px; }
+.operations-settings p { overflow-wrap: anywhere; margin-block: 6px; }
+.ops-secondary-link { display: block; margin-top: 8px; }
+.assistant-dialogue article { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.assistant-answer { white-space: pre-line; overflow-wrap: anywhere; margin-block: 6px; }
+.assistant-form { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
+.assistant-form .field { margin: 0; min-width: 0; flex: 1; }
+.management-indicators { margin-bottom: 10px; }
+.ops-task-detail .table-sub { display: block; margin-top: 4px; }

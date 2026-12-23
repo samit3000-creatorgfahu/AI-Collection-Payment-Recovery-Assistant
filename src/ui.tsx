@@ -1,5 +1,4 @@
-import { ChevronLeft, CircleAlert, CircleHelp, Landmark, Wallet } from 'lucide-react'
-import vicariusLogo from './assets/vicarius-logo.png'
+import { SignalIcon, ChevronLeft, CircleAlert, CircleHelp, Landmark, Wallet } from './SignalIcon'
 import type { ReactNode } from 'react'
 import type { CaseRecord, Risk } from './types'
 
@@ -29,8 +28,10 @@ export const glossary = [
 ]
 
 export function Brand() {
-  return <div className="brand company-brand"><div className="company-logo"><img src={vicariusLogo} alt="Vicarius" /></div>
-    <small>מחלקת פיננסים</small></div>
+  return <div className="brand company-brand">
+    <SignalIcon name="signal" size={30} className="wordmark-signal" />
+    <div className="brand-text"><strong><bdi>Vicarius</bdi></strong><small><bdi>AI Collections</bdi></small></div>
+  </div>
 }
 export function Money({ value }: { value: number }) { return <bdi className="number">{money(value)}</bdi> }
 export function RiskBadge({ risk }: { risk: Risk }) {

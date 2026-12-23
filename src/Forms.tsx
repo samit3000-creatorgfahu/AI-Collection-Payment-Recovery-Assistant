@@ -1,4 +1,4 @@
-import { Check, CircleAlert, X } from 'lucide-react'
+import { Check, CircleAlert, X } from './SignalIcon'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { addEvent, invoiceView, validDate } from './engine'
 import { validateInvoice } from './import'

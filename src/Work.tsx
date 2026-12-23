@@ -1,10 +1,14 @@
-import { CalendarDays, ClipboardList, Filter as FilterIcon, Plus, Search } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { buildForecast } from './forecast'
+import { strategyLabels } from './feedback'
+import { matchesPortfolio, portfolioLabels, type PortfolioFilter } from './portfolio'
+import { CalendarDays, ClipboardList, Invoice as InvoiceIcon, Filter as FilterIcon, Plus, Search } from './SignalIcon'
 import { useState } from 'react'
 import type { Filter } from './Dashboard'
-import { CaseTable, casesOf } from './Collection'
+import { CaseTable, casesOf, DocButton } from './Collection'
 import { caseLabels } from './automationTypes'
 import { analyze, daysBetween } from './engine'
-import { Avatar, Breadcrumb, CustomerLink, Empty, formatDate, Header, Money, RiskBadge, SectionTitle } from './ui'
+import { Avatar, Breadcrumb, CustomerLink, Empty, formatDate, Header, Money, money, RiskBadge, SectionTitle } from './ui'
 import { owners, type Contract, type Customer, type Invoice, type State } from './types'
 
 type Analysis = ReturnType<typeof analyze>
@@ -15,7 +19,7 @@ export function InvoiceTable({ rows, analysis, open }: { rows: Analysis['invoice
   open: (invoice: Invoice, customerId: string) => void }) {
   if (!rows.length) return <Empty>אין חשבוניות להצגה.</Empty>
   return <div className="table-scroll"><table className="data-table"><thead><tr>
-    <th>חשבונית</th><th>לקוח</th><th>פירעון</th><th>יתרה</th><th>פיגור</th><th>מקור</th><th><span className="sr-only">עריכה</span></th>
+    <th><span className="tab-with-icon"><InvoiceIcon size={14} />חשבונית</span></th><th>לקוח</th><th>פירעון</th><th>יתרה</th><th>פיגור</th><th>מקור</th><th><span className="sr-only">עריכה</span></th>
   </tr></thead><tbody>{rows.map(row => {
     const customer = analysis.cards.find(card => card.contracts.some(contract => contract.id === row.invoice.contractId))?.customer
     if (!customer) return null
@@ -42,10 +46,11 @@ export function Work({ state, analysis, filter, setFilter, onCustomer, onCase, o
     const card = allMatches.find(item => item.contracts.some(contract => contract.id === row.invoice.contractId))
     return card && matches(card.customer.id, row.invoice.id)
   }
-  const actionView = filter === 'all' || filter === 'exceptions' || Object.hasOwn(caseLabels, filter)
+  const portfolioView = Object.hasOwn(portfolioLabels, filter)
+  const actionView = portfolioView || filter === 'all' || filter === 'exceptions' || Object.hasOwn(caseLabels, filter)
   const records = casesOf(state).filter(item => matches(item.customerId, [item.invoiceId, item.next, ...item.issues.map(issue => issue.title)].join(' ')) &&
     (!owner || item.task?.owner === owner) && (filter === 'all' ||
-      (filter === 'exceptions' ? item.status === 'human' || item.status === 'bank' : item.status === filter)))
+      (portfolioView ? matchesPortfolio(state, item, filter as PortfolioFilter) : filter === 'exceptions' ? item.status === 'human' || item.status === 'bank' : item.status === filter)))
   return <>
     <Header title="אירועי גבייה" subtitle="מעקב אחר החשבוניות, התשובות מהלקוחות והפעולות שצוות הכספים צריך להשלים." />
     <div className="tabs" aria-label="תצוגת אירועי גבייה">{Object.entries(sections).map(([key, label]) =>
@@ -59,7 +64,7 @@ export function Work({ state, analysis, filter, setFilter, onCustomer, onCase, o
         {actionView && <select aria-label="סינון לפי אחראי" value={owner} onChange={event => setOwner(event.target.value)}><option value="">כל האחראים</option>{owners.map(item => <option key={item}>{item}</option>)}</select>}
         {actionView && <select aria-label="סינון לפי סטטוס" value={filter} onChange={event => setFilter(event.target.value as Filter)}>
           <option value="exceptions">טיפול מהצוות ואימות בבנק</option><option value="all">כל המצבים</option>
-          {Object.entries(caseLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          {Object.entries({ ...caseLabels, ...portfolioLabels }).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select>}
       </div>
       {actionView && <CaseTable state={state} cases={records} open={onCase} />}
@@ -86,45 +91,143 @@ export function Work({ state, analysis, filter, setFilter, onCustomer, onCase, o
   </>
 }
 
-export function CustomerCase({ id, state, analysis, back, onCase, onEditCustomer, onEditInvoice, onEditContract, checking }: {
+export function CustomerDirectory({ analysis, open }: { analysis: Analysis; open: (id: string) => void }) {
+  const [query, setQuery] = useState('')
+  const [onlyOpen, setOnlyOpen] = useState(false)
+  const customers = analysis.cards.filter(card =>
+    (!onlyOpen || card.balance > 0) && (card.customer.name + ' ' + card.customer.id).toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => b.balance - a.balance || a.customer.name.localeCompare(b.customer.name))
+  return <>
+    <Header title="לקוחות" subtitle="יתרות, אירועי גבייה והיסטוריית טיפול לפי לקוח." />
+    <section className="card work-card">
+      <div className="filters"><label className="search"><Search size={17} /><input aria-label="חיפוש לקוח"
+        placeholder="חיפוש לפי שם או מזהה" value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <label className="check"><input type="checkbox" checked={onlyOpen} onChange={event => setOnlyOpen(event.target.checked)} />עם יתרה פתוחה בלבד</label>
+      </div>
+      {customers.length ? <div className="table-scroll"><table className="data-table"><thead><tr>
+        <th>לקוח</th><th>יתרה פתוחה</th><th>יתרה באיחור</th><th>סיכון</th><th>אזור</th>
+      </tr></thead><tbody>{customers.map((card, index) => <tr key={card.customer.id}>
+        <td><CustomerLink name={card.customer.name} initials={card.customer.initials} index={index} onClick={() => open(card.customer.id)} /></td>
+        <td><Money value={card.balance} /></td><td><Money value={card.late.reduce((sum, row) => sum + row.balance, 0)} /></td>
+        <td><RiskBadge risk={card.risk} /></td><td>{card.customer.region}</td>
+      </tr>)}</tbody></table></div> : <Empty>אין לקוחות התואמים לסינון.</Empty>}
+    </section>
+  </>
+}
+
+export function CustomerCase({ id, state, analysis, back, onCase, onEditCustomer, onEditInvoice, onEditContract, checking, active, casePanel }: {
   checking: boolean; id: string; state: State; analysis: Analysis; back: () => void; onCase: (id: string) => void;
   onEditCustomer: (customer: Customer) => void; onEditInvoice: (invoice: Invoice | undefined, customerId: string) => void;
-  onEditContract: (contract: Contract | undefined, customerId: string) => void;
+  onEditContract: (contract: Contract | undefined, customerId: string) => void; active?: string; casePanel?: ReactNode;
 }) {
+  const [eventLimit, setEventLimit] = useState(12)
   const card = analysis.cards.find(item => item.customer.id === id)
   if (!card) return <Empty>תיק הלקוח לא נמצא.</Empty>
   const { customer } = card
+  const memory = state.operationalMemory?.[id]
   const receipts = state.receipts.filter(row => card.contracts.some(contract => contract.id === row.contractId) && row.date <= state.today)
   const records = casesOf(state).filter(row => row.customerId === id)
+  const current = records.filter(row => row.status !== 'complete')
+  const awaitingStaff = current.filter(row => row.task || row.status === 'bank')
+  const recordIds = new Set(records.map(item => item.id))
+  const documents = Object.values(state.workflow?.documents ?? {}).filter(document => document.caseIds.some(caseId => recordIds.has(caseId)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const expected = buildForecast(state, 90, 'schedule').inflows.filter(row => row.customerId === id)
+  const earliest = [...expected].sort((a, b) => a.date.localeCompare(b.date))[0]
+  const timeline = records.flatMap(item => {
+    const steps = item.steps.flatMap((entry, position) => {
+      if (/^(?:in:|out:|classify:|attachment:)/.test(entry.id)) return []
+      return [{ id: item.id + ':' + entry.id, date: entry.date, order: position, caseId: item.id, title: entry.title,
+        actor: entry.authorizedBy || entry.actor, detail: entry.detail, docs: [] as string[] }]
+    })
+    const mail = item.mails.map((entry, index) => ({
+      id: item.id + ':mail:' + entry.id, date: entry.date, order: item.steps.findIndex(step => step.id ===
+        (entry.direction === 'in' ? 'in:' : 'out:') + entry.id) >= 0 ? item.steps.findIndex(step => step.id ===
+        (entry.direction === 'in' ? 'in:' : 'out:') + entry.id) : index,
+      caseId: item.id, title: entry.subject,
+      actor: (entry.direction === 'in' ? 'התקבל' : entry.result === 'bounced' ? 'מסירה נכשלה' : 'נשלח') + ' · ' + entry.address,
+      detail: entry.body, docs: entry.documents,
+    }))
+    const decisions = (item.decisions ?? []).map((entry, index) => ({
+      id: entry.id, date: entry.date, order: item.steps.length + index, caseId: item.id,
+      title: 'החלטת מערכת · ' + entry.next, actor: entry.owner || 'כללים עסקיים',
+      detail: 'ראיות: ' + entry.evidence.join(' · '), docs: [] as string[],
+    }))
+    return [...steps, ...mail, ...decisions]
+  })
+  for (const receipt of receipts.filter(row => row.verified)) {
+    const linked = records.find(item => item.invoiceId === receipt.invoiceId)
+    if (linked?.steps.some(step => step.id.startsWith('bank-verified:') &&
+      receipt.id === step.id.slice('bank-verified:'.length) + ':' + receipt.invoiceId)) continue
+    timeline.push({ id: 'history:' + receipt.id, date: receipt.date, order: 0, caseId: linked?.id || '', title: 'תקבול מאומת',
+      actor: 'ספר התקבולים', detail: money(receipt.amount - receipt.refunded) + ' · ' + receipt.invoiceId, docs: [] })
+  }
+  timeline.sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order || a.id.localeCompare(b.id))
   return <>
-    <Breadcrumb label="לאירועי הגבייה" onClick={back} />
+    <Breadcrumb label="לרשימת הלקוחות" onClick={back} />
     <Header title={customer.name} subtitle={customer.region + ' · תיק לקוח ' + id}>
       {checking && <button className="button secondary" onClick={() => onEditCustomer(customer)}>עריכת לקוח</button>}
     </Header>
-    <div className="case-summary card"><Avatar initials={customer.initials} /><div><small>סיכון לתשלום</small><RiskBadge risk={card.risk} /></div>
-      <div><small>חשיבות עסקית</small><strong dir="ltr">{customer.tier}</strong></div><div><small>שווי חוזים</small><Money value={card.contractValue} /></div>
-      <div><small>יתרה פתוחה</small><Money value={card.balance} /></div><div><small>משלם</small><bdi>{customer.payer || 'חסר'}</bdi></div>
-      <div><small>מקור לקוח</small><span>{customer.source === 'demo' ? 'רשומת מערכת' : 'הזנה מקומית'}</span></div></div>
-    <section className="card work-card"><SectionTitle title="אירועי גבייה ללקוח" subtitle="פתיחת אירוע מציגה את הבעיה, מה בוצע ומה הלקוח ענה"><ClipboardList className="section-icon" size={18} /></SectionTitle>
-      <CaseTable state={state} cases={records} open={onCase} /></section>
-    <div className="case-columns">
-      <section className="card detail-card"><SectionTitle title="ראיות לסיכון" subtitle="נתונים ששימשו את מנוע ההחלטה" />
-        {card.reasons.length ? <ul className="evidence-list">{card.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul> : <Empty>אין סימני פיגור מתועדים.</Empty>}
-        {customer.evidence && customer.evidenceDate <= state.today && <div className="callout warm"><strong>מידע לבירור אמינות</strong><p>{customer.evidence}</p><small>{customer.evidenceSource} · {formatDate(customer.evidenceDate)}</small></div>}
-      </section>
-      <section className="card detail-card"><SectionTitle title="חוזים וחיובים" subtitle="נתוני ההתקשרות והמשלם">{checking && <button className="button secondary" onClick={() => onEditContract(undefined, id)}><Plus size={15} />חוזה</button>}</SectionTitle>
-        {card.contracts.length ? <div className="line-list">{card.contracts.map(contract => <div key={contract.id}><CalendarDays size={17} /><div>
-          <strong><bdi>{contract.id}</bdi> · <Money value={contract.value} /></strong><small>חידוש {formatDate(contract.renewal)}</small></div>
-          {checking && <button className="link" onClick={() => onEditContract(contract, id)}>עריכה</button>}</div>)}</div> : <Empty>אין חוזים מקושרים.</Empty>}
-      </section>
+    <div className="case-summary card">
+      <div><small>יתרה פתוחה</small><Money value={card.balance} /></div>
+      <div><small>יתרה באיחור</small><Money value={card.late.reduce((sum, row) => sum + row.balance, 0)} /></div>
+      <div><small>תקבול צפוי ראשון</small>{earliest ? <><Money value={earliest.amount} /><small>{formatDate(earliest.date)} · תחזית</small></> : <span>אין מועד צפוי</span>}</div>
+      <div><small>נדרש צוות או אישור</small><strong>{awaitingStaff.length}</strong></div>
+      <div><small>סיכון לתשלום</small><RiskBadge risk={card.risk} /></div>
     </div>
-    <section className="card work-card"><SectionTitle title="חשבוניות" subtitle="יתרות מחושבות ומצב בדיקת חיוב">
-      {checking && <button className="button secondary" disabled={!card.contracts.length} onClick={() => onEditInvoice(undefined, id)}><Plus size={15} />חשבונית</button>}</SectionTitle>
-      <InvoiceTable rows={[...card.entries].sort((a, b) => b.invoice.issued.localeCompare(a.invoice.issued))} analysis={analysis} open={onEditInvoice} /></section>
-    <section className="card detail-card"><SectionTitle title="תקבולים" subtitle="תקבולים היסטוריים ותוצאות שיוך מאומתות ממסלול הבנק" />
-      {receipts.length ? <div className="line-list">{[...receipts].sort((a, b) => b.date.localeCompare(a.date)).map(receipt =>
-        <div key={receipt.id}><div><strong><bdi>{receipt.id}</bdi> · <Money value={receipt.amount - receipt.refunded} /></strong><small>
-          {receipt.verified ? 'מאומת' : 'ממתין לאימות'} · {receipt.invoiceId || 'טרם שויך'} · {formatDate(receipt.date)}</small></div></div>)}</div> : <Empty>אין תקבולים בתיק.</Empty>}
-    </section>
+    {casePanel || <section className="card work-card"><SectionTitle title="מה דורש טיפול" subtitle="אירועים פעילים, תשובה אחרונה והפעולה הבאה."><ClipboardList className="section-icon" size={18} /></SectionTitle>
+      <CaseTable state={state} cases={current} open={onCase} /></section>}
+    <div className="customer-sections">
+      {casePanel && <details className="card detail-card customer-records"><summary>אירועים נוספים ללקוח</summary>
+        <div><CaseTable state={state} cases={records.filter(item => item.id !== active)} open={onCase} /></div></details>}
+      {!casePanel && <details className="card detail-card customer-timeline" open>
+        <summary>ציר הזמן של הלקוח <span className="pill muted">{timeline.length}</span></summary>
+        {timeline.length ? <div className="line-list customer-event-list">
+          {timeline.slice(0, eventLimit).map(entry => <div key={entry.id}>
+            <details><summary dir="auto">{entry.title}</summary><small dir="auto">{entry.actor}</small>
+              <p className="timeline-body" dir="auto">{entry.detail}</p>
+              {entry.docs.flatMap(docId => state.workflow?.documents[docId] ? [<DocButton key={docId} doc={state.workflow.documents[docId]} state={state} />] : [])}
+            </details>
+            <div><small>{formatDate(entry.date)}</small>{entry.caseId && <button className="link" onClick={() => onCase(entry.caseId)}><bdi>{entry.caseId}</bdi></button>}</div>
+          </div>)}
+          {timeline.length > eventLimit && <button className="button secondary" onClick={() => setEventLimit(limit => limit + 20)}>טעינת אירועים קודמים</button>}
+        </div> : <Empty>אין פעילות מתועדת ללקוח.</Empty>}
+      </details>}
+      <details className="card detail-card customer-records"><summary>חשבוניות, תחזית תקבולים והתחייבויות</summary>
+        <div><SectionTitle title="חשבוניות">{checking && <button className="button secondary" disabled={!card.contracts.length} onClick={() => onEditInvoice(undefined, id)}><Plus size={15} />חשבונית</button>}</SectionTitle>
+          <InvoiceTable rows={[...card.entries].sort((a, b) => b.invoice.issued.localeCompare(a.invoice.issued))} analysis={analysis} open={onEditInvoice} /></div>
+        {!!expected.length && <div><SectionTitle title="תקבולים צפויים ב־90 הימים הקרובים" subtitle="לפי מועדי פירעון או התחייבויות" />
+          <div className="line-list">{expected.map((row, index) => <div key={row.invoiceId + ':' + row.date + ':' + index}>
+            <bdi>{row.invoiceId}</bdi><span>{formatDate(row.date)}</span><Money value={row.amount} /></div>)}</div></div>}
+        {!!records.some(item => item.promise || item.paymentPlan) && <div><SectionTitle title="התחייבויות פעילות" />
+          <div className="line-list">{records.filter(item => item.promise || item.paymentPlan).map(item => <div key={item.id}>
+            <button className="link" onClick={() => onCase(item.id)}><bdi>{item.invoiceId}</bdi></button>
+            <span>{item.paymentPlan ? 'פריסה מאושרת' : formatDate(item.promise!)}</span></div>)}</div></div>}
+      </details>
+      <details className="card detail-card customer-records"><summary>חוזים, מסמכים ואנשי קשר</summary>
+        <div className="case-summary"><Avatar initials={customer.initials} /><div><small>חשיבות עסקית</small><bdi>{customer.tier}</bdi></div>
+          <div><small>משלם</small><bdi>{customer.payer || 'חסר'}</bdi></div>
+          <div><small>איש קשר לגבייה</small><bdi>{customer.contact || 'חסר'}</bdi></div>
+          {customer.industry && <div><small>ענף</small><bdi>{customer.industry}</bdi></div>}</div>
+        <div><SectionTitle title="חוזים וחיובים">{checking && <button className="button secondary" onClick={() => onEditContract(undefined, id)}><Plus size={15} />חוזה</button>}</SectionTitle>
+          <div className="line-list">{card.contracts.map(contract => <div key={contract.id}><CalendarDays size={17} /><div>
+            <strong><bdi>{contract.id}</bdi> · <Money value={contract.value} /></strong><small>חידוש {formatDate(contract.renewal)}{contract.terms ? ' · תנאי תשלום: ' + contract.terms + ' ימים' : ''}</small></div>
+            {checking && <button className="link" onClick={() => onEditContract(contract, id)}>עריכה</button>}</div>)}</div></div>
+        {!!documents.length && <div><SectionTitle title="מסמכים" /><div className="line-list">{documents.map(document => <div key={document.id}>
+          <span>{document.kind}</span><DocButton doc={document} state={state} /><small>{formatDate(document.date)}</small></div>)}</div></div>}
+      </details>
+      <details className="card detail-card customer-records"><summary>מה נלמד מהטיפול בחשבון</summary>
+        {!!card.reasons.length && <ul className="evidence-list">{card.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+        {customer.evidence && customer.evidenceDate <= state.today && <p>{customer.evidence} · {customer.evidenceSource}</p>}
+        {memory ? <>
+          <p>{memory.payments.length} חשבוניות שנפרעו ב־365 הימים האחרונים · {memory.promises.filter(promise => promise.state === 'kept').length} התחייבויות שקוימו · {memory.promises.filter(promise => promise.state === 'missed').length} התחייבויות שלא קוימו</p>
+          <div className="line-list">{memory.channels.map(channel => <div key={channel.address}><bdi>{channel.address}</bdi>
+            <span>{channel.sent} פניות · תשובות ב־{channel.distinctResponses} תיקים · {channel.matureSilence} פניות ללא מענה או תקבול עד המעקב</span></div>)}</div>
+          {memory.attempts.filter(attempt => attempt.strategy !== 'standard').map(attempt => <p key={attempt.key}>
+            <button className="link" onClick={() => onCase(attempt.caseId)}>{strategyLabels[attempt.strategy]}</button> · {formatDate(attempt.date)}
+            {' · '}{attempt.response ? 'התקבלה תשובה' : 'טרם התקבלה תשובה'}{' · '}תקבולים שנצפו בחלון <Money value={attempt.recovered} /></p>)}
+        </> : <Empty>תוצאות פניות יופיעו לאחר עיבוד אירועי הגבייה.</Empty>}
+      </details>
+    </div>
   </>
 }

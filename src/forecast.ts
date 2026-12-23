@@ -1,4 +1,5 @@
 import { cents, invoiceView, normalized, shift, validDate } from './engine'
+import { remainingPlan } from './paymentPlans'
 import type { CashPlan, State } from './types'
 
 export type ForecastMode = 'promise' | 'schedule'
@@ -13,7 +14,7 @@ export function buildForecast(state: State, horizon: number, mode: ForecastMode)
   const plan = state.cashPlan ?? emptyPlan
   const all = state.invoices.flatMap<Inflow>(invoice => {
     if (invoice.reviewed === 'invalid') return []
-    const { balance, due } = invoiceView(invoice, state)
+    const { balance, due, net } = invoiceView(invoice, state)
     if (balance <= 0) return []
     const contract = state.contracts.find(record => record.id === invoice.contractId)
     const customer = contract && state.customers.find(record => record.id === contract.customerId)
@@ -38,11 +39,27 @@ export function buildForecast(state: State, horizon: number, mode: ForecastMode)
     if (item?.paymentReported || openIssues.some(issue => ['payment', 'bankMatch'].includes(issue.kind))) {
       return [{ ...base, source: 'uncertain', date: '', detail: item?.next || 'התשלום נמצא בבירור.' }]
     }
-    if (openIssues.some(issue => ['billing', 'entity', 'service', 'deferral'].includes(issue.kind))) {
-      return [{ ...base, source: 'uncertain', date: '', detail: openIssues.find(issue => ['billing', 'entity', 'service', 'deferral'].includes(issue.kind))!.title }]
+    if (openIssues.some(issue => ['billing', 'entity', 'service', 'deferral', 'plan', 'refusal'].includes(issue.kind))) {
+      return [{ ...base, source: 'uncertain', date: '', detail: openIssues.find(issue => ['billing', 'entity', 'service', 'deferral', 'plan', 'refusal'].includes(issue.kind))!.title }]
+    }
+    if (item?.paymentPlan) {
+      const remaining = remainingPlan(item.paymentPlan, net, balance)
+      const scheduled = remaining.filter(part => part.date >= state.today)
+      const uncertain = Math.max(0, cents(balance) - scheduled.reduce((total, part) => total + cents(part.amount), 0)) / 100
+      return [
+        ...scheduled.map(part => ({ ...base, source: 'promise' as const, date: part.date, amount: part.amount, detail: 'לפי פריסת תשלומים שאושרה' })),
+        ...(uncertain ? [{ ...base, source: 'uncertain' as const, date: '', amount: uncertain, detail: 'טרם נמצא מועד תקף ליתרת הפריסה' }] : []),
+      ]
     }
     if (item?.promise && validDate(item.promise) && item.promise >= state.today) {
-      return [{ ...base, source: 'promise', date: item.promise, detail: 'מועד שהלקוח מסר. הסכום מבוסס על יתרת החשבונית.' }]
+      const promise = item.commitments?.at(-1)
+      const remaining = promise ? Math.max(0, cents(promise.amount) - Math.max(0, cents(net) - cents(promise.paidAtStart))) / 100 : balance
+      const expected = Math.min(balance, remaining)
+      return [
+        ...(expected ? [{ ...base, amount: expected, source: 'promise' as const, date: item.promise, detail: 'מועד שהלקוח מסר' }] : []),
+        ...(cents(balance) > cents(expected) ? [{ ...base, source: 'uncertain' as const, date: '', amount: (cents(balance) - cents(expected)) / 100,
+          detail: 'יתרה מעבר לסכום שהלקוח התחייב לשלם' }] : []),
+      ]
     }
     if (validDate(due) && due >= state.today) {
       return [{ ...base, source: 'due', date: due, detail: 'מועד פירעון בחשבונית' }]

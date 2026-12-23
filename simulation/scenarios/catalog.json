@@ -1,0 +1,7 @@
+[
+  { "id": "portfolio", "title": "יום עבודה במחלקת הגבייה", "behaviors": ["pay", "docs", "partial", "missed", "billing", "service", "plan", "bounce", "silence", "deferral", "claim"] },
+  { "id": "payments", "title": "מתזכורת ועד קבלה", "behaviors": ["pay", "claim", "partial", "docs"] },
+  { "id": "exceptions", "title": "מחלוקות וחריגי מסירה", "behaviors": ["service", "billing", "bounce", "silence"] },
+  { "id": "terms", "title": "התחייבויות ופריסת תשלום", "behaviors": ["missed", "plan", "deferral"] },
+  { "id": "learning", "title": "התאמת פניות ובקרת חריגים", "behaviors": ["ineffective", "ambiguous", "plan", "missed"] }
+]

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "vicarius-demo",
+  "name": "Vicarius",
+  "currency": "USD",
+  "asOf": "2026-11-30",
+  "seed": 48271,
+  "profiles": { "small": 12, "standard": 100, "stress": 240 },
+  "prefixes": ["Aster", "Cedar", "Cirrus", "Kestrel", "Lumen", "Nacre", "Palisade", "Quartz", "Sable", "Tern"],
+  "sectors": ["Cloud", "Industrial", "Commerce", "Medical", "Logistics", "Data", "Energy", "Systems", "Networks", "Analytics"],
+  "employees": [
+    { "name": "נועה ישראלי", "owner": "צוות גבייה", "role": "collector" },
+    { "name": "בר לביא", "owner": "כספים", "role": "finance" },
+    { "name": "עדי רון", "owner": "הצלחת לקוח", "role": "success" },
+    { "name": "גל שחר", "owner": "מנהל הלקוח", "role": "sales" },
+    { "name": "גיל כרמי", "owner": "תפעול", "role": "operations" },
+    { "name": "רוני נווה", "owner": "הנהלה", "role": "manager" }
+  ],
+  "policy": { "reminderDays": 7, "maxReminders": 2, "preDueDays": 7, "materialApprovalAmount": 50000, "adaptiveGraceDays": 2 }
+}

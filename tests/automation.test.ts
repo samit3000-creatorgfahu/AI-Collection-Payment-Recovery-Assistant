@@ -139,7 +139,10 @@ describe('bank verification and completion', () => {
     const rejected = runAutomation(confirmBank(seen, 'entry', false, 'לא נמצא בבנק'))
     assertBalance(rejected, 48500)
     expect(docs(rejected)).toHaveLength(0)
-    expect(item(rejected).mails.at(-1)?.subject).toBe('בקשת פרטי העברה נוספים')
+    expect(item(rejected).mails.at(-1)?.subject).toContain('Updated transfer details requested')
+    expect(item(rejected).mails.at(-1)?.body).toContain('Please reply with updated proof of payment')
+    expect(item(rejected).status).toBe('waiting')
+    expect(item(rejected).next).toContain('ממתין לפרטי העברה מעודכנים')
   })
   it('creates one receipt for a verified partial payment and resumes collection on the remainder', () => {
     const seen = bank(mail(prepare(), 'מצורפת אסמכתא: WIRE-829', 'in-1', 'INV-2401', true), 12500, { allocations: [{ invoiceId: 'INV-2401', amount: 12500 }] })

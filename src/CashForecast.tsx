@@ -1,4 +1,4 @@
-import { CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight } from './SignalIcon'
 import { useRef, useState } from 'react'
 import type { Inflow } from './forecast'
 import { buildReceiptsCalendar, calendarLabels, calendarTitle, moveCalendar, type CalendarView } from './cashCalendar'
@@ -58,7 +58,7 @@ export default function CashForecast({ state, overdue, openLate, openCase, openC
     }
   }
   const rows = (items: Inflow[], empty: string, showDate = true) => items.length ? <div className="table-scroll"><table className="data-table forecast-records"><thead><tr>
-    <th>לקוח וחשבונית</th><th>סכום</th>{showDate && <th>מועד צפוי</th>}<th>בסיס התחזית</th></tr></thead><tbody>{items.map(item => <tr key={item.invoiceId}>
+    <th>לקוח וחשבונית</th><th>סכום</th>{showDate && <th>מועד צפוי</th>}<th>בסיס התחזית</th></tr></thead><tbody>{items.map(item => <tr key={item.invoiceId + ':' + item.date + ':' + item.source}>
       <td><button className="link" onClick={() => recordLink(item)}><bdi>{item.name}</bdi></button><small className="table-sub"><bdi>{item.invoiceId}</bdi></small></td>
       <td><Money value={item.amount} /></td>{showDate && <td>{formatDate(item.date)}</td>}<td><strong>{sourceLabel[item.source]}</strong><small className="table-sub">{item.detail}</small></td>
     </tr>)}</tbody></table></div> : <Empty>{empty}</Empty>
