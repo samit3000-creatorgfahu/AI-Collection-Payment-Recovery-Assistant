@@ -4,6 +4,15 @@ A local, automation-first prototype for accounts receivable teams. It follows an
 
 The application has a Hebrew right-to-left interface and handles common Hebrew and English reply patterns. Workflow decisions and execution use deterministic business rules. An optional local model can interpret messages in the isolated test workspaces.
 
+## Financial lab and virtual company
+
+| Invoice explorer | Cash scenarios |
+|---|---|
+| [![Filters and exposure](docs/screenshots/explore-lab.png)](docs/screenshots/explore-lab.png) | [![Scenario comparison](docs/screenshots/finance-lab.png)](docs/screenshots/finance-lab.png) |
+| [![Recommendations and mail](docs/screenshots/action-lab.png)](docs/screenshots/action-lab.png) | [![Internal communications](docs/screenshots/team-lab.png)](docs/screenshots/team-lab.png) |
+
+Under **הגדרות וכלי בדיקה** open **סביבת סימולציה**, choose **חברה פעילה · צוות ולקוחות**, load the standard company and advance one week. Run **חדר פעילות** to inspect work assignments or take over a customer. The local account selector is only for simulation. For the separate authenticated service see [Supabase setup](supabase/README.md). See the [implementation log](docs/mission.md) for limits and design decisions.
+
 ## Workspaces
 
 | Work Center · מרכז עבודה | Customers · לקוחות | Management · ניהול |
@@ -110,8 +119,8 @@ To keep browser tests separate from an already running demo, use `VOYAGER_TEST_P
 ### Verification results
 
 - The production build and TypeScript checks passed.
-- 62 Vitest tests passed, including deterministic data generation and balance reconciliation, reactive scenarios, partial payment, stale decisions, and approved execution.
-- 30 Playwright tests passed against the production bundle, including mobile navigation, bank rejection, private drafting instructions and the customer feedback loop.
+- 66 Vitest tests passed, including deterministic data generation and balance reconciliation, reactive scenarios, partial payment, stale decisions, and approved execution.
+- 32 Playwright tests passed against the production bundle, including mobile navigation, bank rejection, private drafting instructions and the customer feedback loop.
 - The model interface has mocked integration coverage. The simulation clock requires an open browser. Production identity management and real connector reliability are outside this local verification.
 
 ## Demo data and boundaries
