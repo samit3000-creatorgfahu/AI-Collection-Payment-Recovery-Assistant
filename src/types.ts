@@ -52,6 +52,7 @@ export type PlannedUse = { id: string; label: string; date: string; amount: numb
 export type CashPlan = { opening: number; uses: PlannedUse[] }
 export type ForecastSnapshot = { date: string; estimatedByDay: Record<string, number> }
 export type State = {
+  assumptions?:import('./planning').Assumptions; views?:Record<string,import('./Explorer').View>
   simulation?: Simulation; approvalHistory?: ApprovalRecord[]; operationalMemory?: Record<string, CustomerMemory>;
   version: 1; today: string; scenario: string; auto: boolean;
   customers: Customer[]; contracts: Contract[]; invoices: Invoice[]; receipts: Receipt[];

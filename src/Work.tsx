@@ -180,6 +180,7 @@ export function CustomerCase({ id, state, analysis, back, onCase, onEditCustomer
     <div className="customer-sections">
       {casePanel && <details className="card detail-card customer-records"><summary>אירועים נוספים ללקוח</summary>
         <div><CaseTable state={state} cases={records.filter(item => item.id !== active)} open={onCase} /></div></details>}
+      {!casePanel && records.some(r=>r.status==='complete') && <details className="card detail-card customer-records"><summary>אירועי גבייה שהסתיימו</summary><CaseTable state={state} cases={records.filter(r=>r.status==='complete')} open={onCase}/></details>}
       {!casePanel && <details className="card detail-card customer-timeline" open>
         <summary>ציר הזמן של הלקוח <span className="pill muted">{timeline.length}</span></summary>
         {timeline.length ? <div className="line-list customer-event-list">

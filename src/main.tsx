@@ -1,3 +1,8 @@
+import { lazy, Suspense } from 'react'
+import {Invoice as InvoiceIcon, Mail as MailIcon} from './SignalIcon'
+import './lab.css'
+const Planning=lazy(()=>import('./PlanningDesk').then(m=>({default:m.Planning})))
+const Explorer=lazy(()=>import('./Explorer').then(m=>({default:m.Explorer})))
 import { EmployeeEmailForm } from './EmployeeEmailForm'
 import { ApprovalCenter } from './ApprovalCenter'
 import { approvals, executeApproval } from './approval'
@@ -33,7 +38,7 @@ import { CustomerCase, CustomerDirectory, Work } from './Work'
 import './style.css'
 import './signal.css'
 
-type Page = 'dashboard' | 'manager' | 'operations' | 'work' | 'data' | 'forecast' | 'insights' | 'checks' | 'customer' | 'collection' | 'simulation' | 'approvals' | 'icons' | 'customers'
+type Page = 'explorer' | 'planning' | 'dashboard' | 'manager' | 'operations' | 'work' | 'data' | 'forecast' | 'insights' | 'checks' | 'customer' | 'collection' | 'simulation' | 'approvals' | 'icons' | 'customers'
 type ModalState = { type: 'glossary' } | { type: 'intake' } | { type: 'customer'; item?: Customer } |
   { type: 'contract'; item?: Contract; customerId: string } | { type: 'invoice'; item?: Invoice; customerId: string } |
   { type: 'incoming'; caseId: string } | { type: 'employee-email'; caseId: string } | { type: 'new-bank'; invoiceId?: string } | { type: 'check-bank'; id: string } |
@@ -48,11 +53,13 @@ const workNav = [
   { id: 'dashboard', label: 'סקירת גבייה', icon: LayoutDashboard },
   { id: 'work', label: 'אירועי גבייה', icon: ListTodo },
   { id: 'approvals', label: 'מרכז אישורים', icon: ApprovalGate },
+  { id: 'explorer', label: 'חקירת חשבוניות', icon: InvoiceIcon },
   { id: 'operations', label: 'מרכז תפעול', icon: Bot },
 ] as const
 const managerNav = [
   { id: 'manager', label: 'סקירת מנהלים', icon: BriefcaseBusiness },
   { id: 'forecast', label: 'תכנון תזרים', icon: CalendarRange },
+  { id: 'planning', label: 'תכנון פיננסי', icon: ChartNoAxesCombined },
   { id: 'insights', label: 'ניתוח ותובנות', icon: ChartNoAxesCombined },
 ] as const
 const toolsNav = [
@@ -271,6 +278,7 @@ function App() {
   }
 
 
+  const desk={state,open:openCase,customer:openCustomer,save:commit}
   const activeCase = state.workflow?.cases[caseId]
   const mailCase = modal?.type === 'incoming' ? state.workflow?.cases[modal.caseId] : undefined
   const bankEntry = modal?.type === 'check-bank' ? state.workflow?.bank.find(bank => bank.id === modal.id) : undefined
@@ -315,6 +323,10 @@ function App() {
           {currentTabs.map(item => <button key={item.id} className="tab-with-icon" aria-pressed={page === item.id}
             onClick={() => item.id === 'work' ? openWork('all') : go(item.id)}><item.icon size={16} />{item.label}</button>)}
         </nav>}
+        {ready && <Suspense fallback={<p role="status">טוען נתונים</p>}>
+          {page==='explorer'&&<Explorer {...desk} role={role}/>}
+          {page==='planning'&&<Planning {...desk}/>}
+        </Suspense>}
         {ready && page === 'dashboard' && <Dashboard state={state} analysis={analysis} onOpen={openWork} onCase={openCase} onCustomer={openCustomer} onApprovals={() => go('approvals')}
           controls={<span className="date-chip"><CalendarDays size={16} />{formatDate(state.today)}</span>} />}
         {ready && page === 'manager' && <ManagerDashboard state={state} analysis={analysis} onOpen={openWork}
