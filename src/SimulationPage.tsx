@@ -39,6 +39,7 @@ export function SimulationPage({ state, pending, resume, load, pause, advance, o
       <button className="button secondary" onClick={openIcons}>ספריית אייקונים</button>
     </Header>
     {error && <p role="alert" className="error">{error}</p>}
+    <CloudLab/>
     <div className="enterprise-grid">
       <section className="card detail-card">
         <SectionTitle title="טעינת תיק לקוחות" subtitle="נתוני הסימולציה נשמרים בסביבת עבודה נפרדת."><FlaskConical size={21} /></SectionTitle>
@@ -101,7 +102,7 @@ export function SimulationPage({ state, pending, resume, load, pause, advance, o
         </> : <Empty>אין הרצה פעילה.</Empty>}
       </section>
     </div>
-    <CloudLab/>
+
     {simulation && <section className="card work-card">
       <SectionTitle title="יומן אירועים" subtitle={events.length + ' אירועים שנקלטו · ' + simulation.queued.length + ' אירועים חיצוניים בתור'} />
       {events.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>תאריך</th><th>אירוע</th><th>סכום</th><th>תיק</th></tr></thead>

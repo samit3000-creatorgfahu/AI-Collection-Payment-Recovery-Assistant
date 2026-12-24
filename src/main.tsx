@@ -79,7 +79,7 @@ function App() {
   const [useLocalModel, setLocalModel] = useState(false)
   const [ready, setReady] = useState(false)
   const [storageError, setStorageError] = useState('')
-  const [page, setPage] = useState<Page>('dashboard')
+  const [page, setPage] = useState<Page>(()=>new URLSearchParams(location.search).get('night')==='1'?'simulation':'dashboard')
   const [filter, setFilter] = useState<Filter>('all')
   const [customerId, setCustomer] = useState('')
   const [caseId, setCaseId] = useState('')

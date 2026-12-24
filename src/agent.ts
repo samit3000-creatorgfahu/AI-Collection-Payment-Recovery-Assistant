@@ -1,3 +1,4 @@
+import { cloneLedger } from './cloneLedger'
 import { collectOperationalMemory } from './feedback'
 import { runAutomation } from './automation'
 import { buildForecast } from './forecast'
@@ -78,7 +79,7 @@ export type ControlCommand =
   | { kind: 'route'; caseId: string; taskId: string; route: Omit<TaskRoute, 'issueId'> }
 
 export function applyControl(prior: State, role: Role, command: ControlCommand): State {
-  const state = structuredClone(prior)
+  const state = cloneLedger(prior)
   const item = state.workflow?.cases[command.caseId]
   if (!item || item.status === 'complete') throw new Error('התיק כבר נסגר או שאינו קיים.')
   let detail: string

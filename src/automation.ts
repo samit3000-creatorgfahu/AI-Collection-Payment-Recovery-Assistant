@@ -1,3 +1,4 @@
+import { cloneLedger } from './cloneLedger'
 import { chooseOutreach, strategyLabels } from './feedback'
 import { draftProofRequest, draftRoutineEmail } from './emailDraft'
 import { collectionPolicy, requireRole, roleLabels, type Role } from './collectionPolicy'
@@ -23,7 +24,7 @@ const issueTitles: Record<IssueKind, string> = {
 }
 
 function copy(state: State): ActiveState {
-  const draft = structuredClone(state) as ActiveState
+  const draft = cloneLedger(state) as ActiveState
   draft.workflow ??= emptyWorkflow()
   return draft
 }

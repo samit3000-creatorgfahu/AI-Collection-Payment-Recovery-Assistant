@@ -1,4 +1,4 @@
-import config from '../simulation/workforce.json'
+import config from '../simulation/workforce.json' with { type: 'json' }
 import { cents, invoiceView, shift } from './engine'
 import { operationalCases } from './agent'
 import type { State } from './types'

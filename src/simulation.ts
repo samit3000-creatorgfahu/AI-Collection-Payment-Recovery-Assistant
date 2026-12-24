@@ -1,6 +1,7 @@
+import { cloneLedger } from './cloneLedger'
 import {team, runShift, nextBusinessDay, type Workforce} from './workforce'
-import source from '../simulation/companies/vicarius-demo/company.json'
-import scenarioSource from '../simulation/scenarios/catalog.json'
+import source from '../simulation/companies/vicarius-demo/company.json' with { type: 'json' }
+import scenarioSource from '../simulation/scenarios/catalog.json' with { type: 'json' }
 import { runAgentCycle, taskDeadline } from './agent'
 import { addBankEntry, receiveMail, setSupportStatus, simulateBounce } from './automation'
 import { roleLabels, validatePolicy, type CollectionPolicy, type Role } from './collectionPolicy'
@@ -226,7 +227,7 @@ export function simulate(prior: State, target = prior.today): State {
   if (!prior.simulation || !validDate(target) || target < prior.today || target > shift(prior.today, 31)) {
     throw new Error('יש לבחור תאריך בטווח של 31 ימים משעון הסימולציה.')
   }
-  let state = structuredClone(prior)
+  let state = cloneLedger(prior)
   do {
     if (state.today < target) {
       state.today = shift(state.today, 1)
@@ -257,7 +258,7 @@ export function simulate(prior: State, target = prior.today): State {
 }
 
 export function intervene(prior:State,id:string,kind:'reply'|'payment'|'partial',body:string){
- const s=structuredClone(prior), runtime=s.simulation, item=s.workflow?.cases[id]
+ const s=cloneLedger(prior), runtime=s.simulation, item=s.workflow?.cases[id]
  if(!runtime?.team||!item||item.status==='complete'||runtime.team.manual!==item.customerId) throw Error('יש לבחור לקוח ותיק פעיל')
  if(kind==='reply'&&(!body.trim()||body.length>1000))throw Error('נדרש תוכן להודעה')
  if(item.paymentReported||item.status==='bank'||runtime.queued.some(e=>e.caseId===id&&e.kind==='deposit'))throw Error('העברה קיימת בבדיקה')

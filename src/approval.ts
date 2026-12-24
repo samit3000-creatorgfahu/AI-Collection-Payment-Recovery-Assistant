@@ -1,3 +1,4 @@
+import { cloneLedger } from './cloneLedger'
 import { applyControl, resolvePermission, taskDeadline } from './agent'
 import { bankAllocationIssue, confirmBank, proofsForBank, resolveTask } from './automation'
 import { canAct, collectionPolicy, requireRole, roleLabels, type Role } from './collectionPolicy'
@@ -95,7 +96,7 @@ export function executeApproval(prior: State, shown: Approval, role: Role, comma
       route: { owner: item.task.owner, assignee: expected, deadline: request.deadline < prior.today ? prior.today : request.deadline } })
     effect = 'האחריות שויכה אל ' + expected
   } else if (action === 'request') {
-    next = structuredClone(prior)
+    next = cloneLedger(prior)
     effect = 'נרשמה בקשה להשלמת מידע בתיק'
   } else {
     if (accepted && request.blocked) throw new Error(request.blocked)
@@ -103,7 +104,7 @@ export function executeApproval(prior: State, shown: Approval, role: Role, comma
     let input = prior
     if (request.kind === 'deferral' && accepted) {
       if (!validDate(command.proposal)) throw new Error('יש להזין מועד תקין.')
-      input = structuredClone(prior)
+      input = cloneLedger(prior)
       input.workflow!.cases[request.caseId].task!.date = command.proposal
     }
     next = request.kind === 'bank' ? confirmBank(input, request.id, accepted, expected, actor) :

@@ -38,3 +38,5 @@ exports/
 Thumbs.db
 .idea/
 .vscode/
+
+supabase/.temp/

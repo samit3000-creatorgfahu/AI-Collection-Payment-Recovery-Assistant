@@ -5,10 +5,11 @@ import { roleLabels, type Role } from './collectionPolicy'
 import { ApprovalCenter } from './ApprovalCenter'
 import { formatDate, Money } from './ui'
 import { DocButton } from './Collection'
+import { NightReport, type ClockStatus } from './NightReport'
 import { analyze } from './engine'
 const url = import.meta.env.VITE_LAB_URL
 const apikey = import.meta.env.VITE_LAB_PUBLISHABLE
-type Run = { state?: State; role: Role; revision: number }
+type Run = { clock?: ClockStatus; state?: State; role: Role; revision: number }
 export function CloudLab() {
   const token = useRef('')
   const [run, set] = useState<Run>(),
@@ -18,7 +19,7 @@ export function CloudLab() {
   if (!url || !apikey) return null
   const state = run?.state,
     item = state?.workflow?.cases[focus]
-  const call = async (command: Command, credentials?: FormData) => {
+  const call = async (command: Command | { kind: 'clock'; enabled: boolean }, credentials?: FormData) => {
     busy(true)
     fail('')
     try {
@@ -54,8 +55,11 @@ export function CloudLab() {
     }
   }
   return (
-    <details className="card detail-card lab">
-      <summary>חברה בשרת · סביבת בדיקה אישית מוגנת</summary>
+    <details
+      className="card detail-card lab"
+      open={new URLSearchParams(location.search).get('night') === '1'}
+    >
+      <summary>חברה בשרת · דוח לילה ואישורים</summary>
       <p>הרצה נפרדת של 12 לקוחות. אין העברת נתונים מהתיק המקומי. כל פעולה בחלון הזה נבדקת בשרת.</p>
       {!run ? (
         <form
@@ -126,6 +130,15 @@ export function CloudLab() {
               התנתקות
             </button>
           </div>
+          {run.clock && (
+            <NightReport
+              clock={run.clock}
+              state={state}
+              busy={pending}
+              toggle={() => call({ kind: 'clock', enabled: !run.clock!.enabled }).catch(() => {})}
+              open={open}
+            />
+          )}
           {state && (
             <>
               <h2>
@@ -135,19 +148,26 @@ export function CloudLab() {
                 state={state}
                 role={run.role}
                 pending={pending}
-                openCase={open}
+                openCase={(id) => {
+                  open(id)
+                  requestAnimationFrame(() =>
+                    document.getElementById('night-case')?.scrollIntoView({ block: 'center' }),
+                  )
+                }}
                 decide={(r, command) =>
                   call({ kind: 'decide', id: r.id, fingerprint: r.fingerprint, command })
                 }
               />
               {item && (
-                <article>
+                <article id="night-case">
                   <h3>
                     {item.id} · {item.next}
                   </h3>
                   {item.mails.map((m) => (
                     <p key={m.id} dir="auto">
-                      {m.address} · {m.subject} · {m.body}
+                      {formatDate(m.date)} ·{' '}
+                      {m.direction === 'in' ? 'התקבל' : m.result === 'bounced' ? 'חזר' : 'נשלח'} · {m.address}{' '}
+                      · {m.subject} · {m.body}
                     </p>
                   ))}
                   {Object.values(state.workflow!.documents)
